@@ -872,7 +872,7 @@ namespace ModestyMod
             c.DressPeds = Bool(map, "Features.DressPeds", c.DressPeds);
             c.SwapNpcs = Bool(map, "Features.SwapNpcs", c.SwapNpcs);
             c.IncludeMale = Bool(map, "Features.IncludeMale", c.IncludeMale);
-            c.SwapMissionPeds = Bool(map, "Features.SwapMissionPeds", c.SwapMissionPeds);
+            c.SwapMissionPeds = false; // removed: deleting story NPCs breaks missions
             c.StripClub = Bool(map, "Features.StripClub", c.StripClub);
             c.CutsceneClothes = Bool(map, "Features.CutsceneClothes", c.CutsceneClothes);
             c.CutsceneHideFallback = Bool(map, "Features.CutsceneHideFallback", c.CutsceneHideFallback);

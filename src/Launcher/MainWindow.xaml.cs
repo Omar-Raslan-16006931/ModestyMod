@@ -28,7 +28,6 @@ public partial class MainWindow : Window
         ("Cutscene clothes", "Dresses characters live without skipping", "Features", "CutsceneClothes", true),
         ("Hide if no outfit", "Hides uncovered characters during cutscenes", "Features", "CutsceneHideFallback", true),
         ("Replace story NPCs", "Puts a clothed stand-in over story NPCs", "Features", "HideMissionPeds", true),
-        ("Mission NPC swap", "Swaps story NPCs too (may break missions)", "Features", "SwapMissionPeds", false),
     };
 
     Brush B(string key) => (Brush)FindResource(key);

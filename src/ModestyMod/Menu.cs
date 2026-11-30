@@ -148,7 +148,8 @@ namespace ModestyMod
                 .Toggle("Hide if no outfit", () => cfg.CutsceneHideFallback, v => SetSetting("CutsceneHideFallback", v))
                 .Toggle("Replace story NPCs", () => cfg.HideMissionPeds, v => SetSetting("HideMissionPeds", v))
                 .Toggle("Test overlay", () => overlay, v => overlay = v)
-                .Do("Mark nearest NPC as naked", MarkNearestRevealing)
+                .Do("Mark NPC I'm looking at as naked", MarkNearestRevealing)
+                .Do("Undo last mark", UndoLastMark)
                 .Open(lineupMenu)
                 .Do("Open Outfit Studio", () => { CloseMenu(); OpenStudio(); });
 
@@ -431,33 +432,69 @@ namespace ModestyMod
             Notify("Spawned " + label);
         }
 
-        // adds the closest NPC's model to the revealing list (saved), so the mod covers it from now on
-        void MarkNearestRevealing()
+        int lastMarked;
+        bool lastMarkedFemale;
+
+        // the NPC closest to the middle of the screen (within ~25m)
+        Ped LookedAtPed()
         {
             Ped me = Game.Player.Character;
-            Ped target = World.GetNearbyPeds(me, 15f)
-                .Where(p => p != null && p.Exists() && !p.IsPlayer)
-                .OrderBy(p => p.Position.DistanceTo(me.Position))
-                .FirstOrDefault();
-            if (target == null) { Notify("No NPC within 15m"); return; }
+            Vector3 camPos = GameplayCamera.Position;
+            Vector3 camDir = GameplayCamera.Direction;
+            Ped best = null;
+            float bestAngle = 15f; // degrees
+            foreach (Ped p in World.GetNearbyPeds(me, 25f))
+            {
+                if (p == null || !p.Exists() || p.IsPlayer) continue;
+                Vector3 to = (p.Position + new Vector3(0f, 0f, 0.4f)) - camPos;
+                float angle = Vector3.Angle(camDir, to);
+                if (angle < bestAngle) { bestAngle = angle; best = p; }
+            }
+            return best;
+        }
+
+        // adds the looked-at NPC's model to the revealing list (saved), so the mod covers it from now on
+        void MarkNearestRevealing()
+        {
+            Ped target = LookedAtPed();
+            if (target == null) { Notify("Look straight at the NPC (middle of the screen), then try again"); return; }
 
             int h = target.Model.Hash;
-            if (IsRevealing(h)) { Notify("Already covered: " + HashKey(h)); return; }
+            if (IsRevealing(h)) { Notify("Already on the list: " + HashKey(h)); return; }
 
             bool female = target.Gender == Gender.Female;
             var list = female ? cfg.RevealingFemale : cfg.RevealingMale;
             list.Add(HashKey(h));
             (female ? revealingFemale : revealingMale).Add(h);
-            if (!female && !cfg.IncludeMale) SetSetting("IncludeMale", true);
+            SaveRevealingList(female);
+            lastMarked = h;
+            lastMarkedFemale = female;
+            skipHandles.Clear();
+            nextScan = 0;
+            Notify("~g~Added~w~ " + HashKey(h) + (female ? " (female)" : " (male)") + ". Wrong one? Use Undo last mark.");
+        }
+
+        void UndoLastMark()
+        {
+            if (lastMarked == 0) { Notify("Nothing to undo"); return; }
+            var list = lastMarkedFemale ? cfg.RevealingFemale : cfg.RevealingMale;
+            list.RemoveAll(n => Config.ParseModelKey(n) == lastMarked);
+            (lastMarkedFemale ? revealingFemale : revealingMale).Remove(lastMarked);
+            SaveRevealingList(lastMarkedFemale);
+            Notify("Removed " + HashKey(lastMarked));
+            lastMarked = 0;
+            RestoreProtected();
+        }
+
+        void SaveRevealingList(bool female)
+        {
+            var list = female ? cfg.RevealingFemale : cfg.RevealingMale;
             try
             {
                 Ini.Set(iniPath, "Models", female ? "RevealingFemale" : "RevealingMale", string.Join(", ", list));
                 iniStamp = File.GetLastWriteTimeUtc(iniPath);
             }
             catch { }
-            skipHandles.Clear();
-            nextScan = 0;
-            Notify("~g~Added~w~ " + HashKey(h) + (female ? " (female)" : " (male)") + ". Covering now.");
         }
 
         void GiveWeapons()
