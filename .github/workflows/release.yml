@@ -1,0 +1,63 @@
+# Builds ModestyMod.dll + ModestyLauncher.exe on Windows and publishes a GitHub Release.
+# Push a tag like v1.0.0 -> new release -> every launcher auto-updates to it.
+#   git tag v1.0.1
+#   git push origin v1.0.1
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Version from tag
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { $tag = "v0.0.1" }
+          "version=$($tag.Substring(1))" >> $env:GITHUB_OUTPUT
+
+      - name: Build mod
+        run: dotnet build src/ModestyMod/ModestyMod.csproj -c Release -p:Version=${{ steps.ver.outputs.version }}
+
+      - name: Build launcher exe
+        run: >
+          dotnet publish src/Launcher/Launcher.csproj -c Release -o out
+          -p:Version=${{ steps.ver.outputs.version }}
+          -p:UpdateRepo=${{ github.repository }}
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item out/ModestyLauncher.exe dist/
+          Copy-Item src/ModestyMod/bin/Release/net48/ModestyMod.dll dist/
+          Copy-Item src/ModestyMod/ModestyMod.ini dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModestyMod-${{ steps.ver.outputs.version }}
+          path: dist/*
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ModestyLauncher.exe
+            dist/ModestyMod.dll
+            dist/ModestyMod.ini

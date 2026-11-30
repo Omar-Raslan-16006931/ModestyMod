@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>ModestyLauncher</AssemblyName>
+    <RootNamespace>ModestyLauncher</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+
+    <!-- one self-contained .exe, no .NET install needed -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+
+    <!-- set by the GitHub workflow: owner/repo that hosts the releases -->
+    <UpdateRepo Condition="'$(UpdateRepo)' == ''">OWNER/REPO</UpdateRepo>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateRepo" Value="$(UpdateRepo)" />
+  </ItemGroup>
+
+  <!-- the mod itself is baked into the exe -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\ModestyMod\bin\Release\net48\ModestyMod.dll" LogicalName="ModestyMod.dll" />
+    <EmbeddedResource Include="..\ModestyMod\ModestyMod.ini" LogicalName="ModestyMod.ini" />
+  </ItemGroup>
+
+</Project>

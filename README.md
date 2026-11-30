@@ -1,1 +1,53 @@
-# ModestyMod
+# ModestyMod (GTA V Enhanced, single-player)
+
+Removes nudity from GTA V single-player:
+- **Dresses** NPCs in covered outfits (same person, works on mission NPCs and in cutscenes)
+- NPCs with no covered outfit get swapped for a clothed NPC
+- Vanilla Unicorn: dancers dressed (or swapped), private dances blocked
+- Cutscenes are never skipped: characters are dressed live (hidden only if no outfit exists)
+- Live keys: **F10** on/off · **F11** test overlay · **F9** Outfit Studio
+
+## Outfit Studio (F9)
+Each NPC model only has the clothes Rockstar made for it, so you pick the covered combo once:
+1. Walk up to an NPC, press **F9** (Num Lock ON). An arrow marks the NPC.
+2. **Num7/9** pick the body part, **Num4/6** change clothing, **Num8/2** change color.
+3. **Num5** saves it. Every NPC of that model (cutscenes too) wears it from now on.
+4. **Num1** next NPC, **Num3** delete the saved outfit, **F9** close.
+
+Outfits are stored in `scripts/ModestyMod.ini` under `[Outfits]` and survive updates.
+
+> Single-player only. Never use mods in GTA Online, you can get banned.
+
+## For players
+1. Download `ModestyLauncher.exe` from the latest Release.
+2. Run it. It finds your GTA V folder (or click Browse).
+3. **Script Hook V**: click *Get it*, download the zip, then click *Pick zip...*
+4. **Script Hook V .NET Enhanced**: click *Install* (downloads automatically).
+5. **ModestyMod**: click *Install*.
+6. Play. Press **F11** in-game to see the test overlay and **F10** to turn the mod on/off.
+
+The launcher checks for updates every time it opens.
+
+## For the dev (releasing an update)
+Builds run on GitHub Actions (Windows), so you don't need Visual Studio.
+
+```bash
+git add -A && git commit -m "my change"
+git tag v1.0.1
+git push && git push origin v1.0.1
+```
+
+The workflow builds `ModestyMod.dll` + `ModestyLauncher.exe`, creates the Release,
+and every launcher picks the update up the next time it opens.
+
+## Tuning
+- Model lists live in `scripts/ModestyMod.ini` (`[Models]`). Edits apply live.
+- If "In club" on the F11 overlay is wrong, adjust `ClubCenter` / `ClubRadius`.
+- The F11 overlay shows the nearest NPC's model hash, so you can find models to add.
+
+## Project layout
+```
+src/ModestyMod/   in-game script (SHVDN v3 API, .NET Framework 4.8)
+src/Launcher/     launcher exe (.NET 8 WinForms, single file, self-updating)
+.github/workflows/release.yml
+```
