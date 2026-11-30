@@ -175,8 +175,19 @@ static class Program
         foreach (var t in map.Keys.Where(t => !targetHits.Any(h => h.Ped == t)))
             Console.WriteLine($"   WARNING: {t} not found in the game files, skipped");
 
-        foreach (var group in targetHits.GroupBy(h => h.TopRel))
+        // archives we made last time (safe to overwrite); anything else in mods belongs to another mod
+        string marker = Path.Combine(mods, "modestyclothes.txt");
+        var ours = File.Exists(marker)
+            ? File.ReadAllLines(marker).Where(l => !l.StartsWith("#") && l.Trim().Length > 0).Select(l => l.Trim().ToLowerInvariant()).ToHashSet()
+            : new HashSet<string>();
+        var created = new List<string>();
+        var groups = targetHits.GroupBy(h => h.TopRel).ToList();
+        int gi = 0;
+
+        foreach (var group in groups)
         {
+            gi++;
+            Console.WriteLine($"PROGRESS {gi}/{groups.Count} {group.Key}");
             string rel = group.Key;
             string src = group.First().TopFull;
             string dst = Path.Combine(mods, rel.Replace('\\', Path.DirectorySeparatorChar));
@@ -184,9 +195,13 @@ static class Program
             foreach (var h in group) Console.WriteLine($"   {h.EntryPath}  <= {map[h.Ped]}{h.Kind}");
             if (dry) continue;
 
+            if (File.Exists(dst) && !ours.Contains(rel.ToLowerInvariant()))
+                throw new Exception($"{dst} already exists and belongs to another mod. Remove it first, then try again.");
+
             Directory.CreateDirectory(Path.GetDirectoryName(dst));
             Console.WriteLine("   copying archive ...");
             File.Copy(src, dst, true);
+            created.Add(rel);
 
             var copy = new RpfFile(dst, rel);
             copy.ScanStructure(null, e => Console.WriteLine("   scan: " + e));
@@ -228,6 +243,13 @@ static class Program
                 if (f.Parent != null) changed.Add(f.Parent);
             }
             Console.WriteLine("   done");
+        }
+        if (!dry)
+        {
+            Directory.CreateDirectory(mods);
+            File.WriteAllLines(marker, new[] { "# ModestyMod forced clothes - archives created by ModestyClothes",
+                                               "# map: " + string.Join(",", map.Select(kv => kv.Key + "=" + kv.Value)) }
+                                       .Concat(created.Select(c => c.ToLowerInvariant())));
         }
         Console.WriteLine(dry ? "DRY RUN finished" : "ALL DONE");
     }

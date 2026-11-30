@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Diagnostics;
 using System.Security.Cryptography;
 
 namespace ModestyLauncher;
@@ -108,6 +109,105 @@ static class Installer
     {
         // keep ModestyMod.ini so saved outfits survive a reinstall
         if (File.Exists(ModDll(game))) File.Delete(ModDll(game));
+    }
+
+    // ---------------- mods loader (RageOpenV, user downloads it: its author asks not to redistribute) ----------------
+    public const string RageOpenVPage = "https://github.com/Chiheb-Bacha/RageOpenV/releases/latest";
+
+    public static bool HasModsLoader(string g) =>
+        File.Exists(Path.Combine(g, "RageOpenV.asi")) || File.Exists(Path.Combine(g, "OpenRPF.asi"));
+
+    public static void InstallRageOpenV(string game, string pickedFile)
+    {
+        var dest = Path.Combine(game, "RageOpenV.asi");
+        if (pickedFile.EndsWith(".asi", StringComparison.OrdinalIgnoreCase))
+        {
+            File.Copy(pickedFile, dest, true);
+            return;
+        }
+        using var zip = ZipFile.OpenRead(pickedFile);
+        // the plain one at the top of the zip, not the RageOpenV_MoreLogs one
+        var e = zip.Entries.FirstOrDefault(x => x.FullName.Equals("RageOpenV.asi", StringComparison.OrdinalIgnoreCase))
+                ?? zip.Entries.FirstOrDefault(x => x.Name.Equals("RageOpenV.asi", StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException("That zip doesn't contain RageOpenV.asi.");
+        e.ExtractToFile(dest, overwrite: true);
+    }
+
+    // ---------------- forced clothes (ped model replacement into the mods folder) ----------------
+    const string F = "s_f_y_scrubs_01", M = "a_m_y_business_01";
+    public static readonly string ClothesMap = string.Join(",", new[]
+    {
+        "a_f_y_beach_01", "a_f_y_beach_02", "a_f_m_beach_01", "a_f_y_topless_01", "s_f_y_stripper_01", "s_f_y_stripper_02",
+        "s_f_y_stripperlite", "csb_stripper_01", "csb_stripper_02", "u_f_y_poppymich", "a_f_m_fatcult_01",
+    }.Select(t => t + "=" + F).Concat(new[]
+    {
+        "a_m_y_beach_01", "a_m_y_beach_02", "a_m_y_beach_03", "a_m_m_beach_01", "a_m_m_beach_02", "a_m_y_musclbeac_01",
+        "a_m_y_musclbeac_02", "a_m_m_acult_01", "a_m_o_acult_01", "a_m_o_acult_02", "a_m_y_acult_01", "a_m_y_acult_02",
+    }.Select(t => t + "=" + M)));
+
+    static string ClothesMarker(string g) => Path.Combine(g, "mods", "modestyclothes.txt");
+    public static bool HasForcedClothes(string g) => File.Exists(ClothesMarker(g));
+
+    public static bool GameRunning() =>
+        Process.GetProcessesByName("GTA5_Enhanced").Length > 0 || Process.GetProcessesByName("GTA5").Length > 0;
+
+    public static async Task ApplyForcedClothesAsync(string game, IProgress<string> log)
+    {
+        if (GameRunning()) throw new InvalidOperationException("Close GTA V first.");
+
+        var toolDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModestyLauncher", "tools");
+        Directory.CreateDirectory(toolDir);
+        var zipPath = Path.Combine(toolDir, "ModestyClothes-win-x64.zip");
+        log.Report("Downloading the clothing tool...");
+        await GitHub.DownloadAsync($"https://github.com/{Updater.Repo}/releases/download/tools/ModestyClothes-win-x64.zip", zipPath);
+        var exeDir = Path.Combine(toolDir, "ModestyClothes");
+        if (Directory.Exists(exeDir)) Directory.Delete(exeDir, true);
+        ZipFile.ExtractToDirectory(zipPath, exeDir);
+        var exe = Path.Combine(exeDir, "ModestyClothes.exe");
+
+        var psi = new ProcessStartInfo(exe)
+        {
+            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+            WorkingDirectory = exeDir,
+        };
+        foreach (var a in new[] { "apply", "--game", game, "--mods", Path.Combine(game, "mods"), "--map", ClothesMap })
+            psi.ArgumentList.Add(a);
+
+        log.Report("Making clothed copies (a few minutes)...");
+        using var p = Process.Start(psi)!;
+        var all = new System.Text.StringBuilder();
+        p.ErrorDataReceived += (_, e) => { if (e.Data != null) all.AppendLine(e.Data); };
+        p.BeginErrorReadLine();
+        string line;
+        while ((line = await p.StandardOutput.ReadLineAsync()) != null)
+        {
+            all.AppendLine(line);
+            if (line.StartsWith("PROGRESS ")) log.Report("Clothing models " + line.Substring(9).Split(' ')[0] + "...");
+        }
+        await p.WaitForExitAsync();
+        File.WriteAllText(Path.Combine(toolDir, "last-run.log"), all.ToString());
+        if (p.ExitCode != 0)
+        {
+            var err = all.ToString().Split('\n').LastOrDefault(l => l.StartsWith("ERROR")) ?? "see last-run.log";
+            throw new InvalidOperationException("The clothing tool failed: " + err.Trim());
+        }
+    }
+
+    public static void RemoveForcedClothes(string game)
+    {
+        if (GameRunning()) throw new InvalidOperationException("Close GTA V first.");
+        var marker = ClothesMarker(game);
+        if (!File.Exists(marker)) return;
+        foreach (var l in File.ReadAllLines(marker))
+        {
+            if (l.StartsWith("#") || l.Trim().Length == 0) continue;
+            var f = Path.Combine(game, "mods", l.Trim());
+            if (File.Exists(f)) File.Delete(f);
+        }
+        File.Delete(marker);
+        // tidy up folders we created if they're empty now
+        foreach (var d in Directory.GetDirectories(Path.Combine(game, "mods"), "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length))
+            if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
     }
 
     static Stream Embedded(string name) =>

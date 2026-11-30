@@ -11,6 +11,12 @@ Removes nudity from GTA V single-player:
 - **Outfit Lineup** (F8 > Modesty): spawns an NPC type in every clothing combo with numbers, pick the covered one and save it
 - **F8 menu** (arrows + Enter): modesty toggles, auto-teleport to waypoint, god mode, never wanted, infinite ammo, super jump, fast run, teleport, spawn cars/weapons, time and weather
 
+## Forced clothes (launcher)
+Some NPCs only have nude or swimwear outfits in the game files (beach NPCs, strippers, the cult camp, Poppy).
+The launcher's **Forced clothes** row gives those models the body and clothes of a fully dressed NPC
+(women: scrubs, men: business clothes), written into the `mods` folder. Same NPC, same AI and missions.
+Needs the **RageOpenV** mods loader (Get it from its GitHub release, then Pick file). **Remove** undoes it.
+
 ## Outfit Studio (F9)
 Each NPC model only has the clothes Rockstar made for it, so you pick the covered combo once:
 1. Walk up to an NPC, press **F9**. An arrow marks the NPC.

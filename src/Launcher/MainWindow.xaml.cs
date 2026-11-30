@@ -246,6 +246,8 @@ public partial class MainWindow : Window
         bool shvdn = hasGame && Installer.HasShvdn(game);
         bool mod = hasGame && Installer.HasMod(game);
         bool fresh = mod && Installer.ModUpToDate(game);
+        bool loader = hasGame && Installer.HasModsLoader(game);
+        bool clothes = hasGame && Installer.HasForcedClothes(game);
 
         // the next missing step gets the one accent button
         string next = !hasGame ? "game" : !shv ? "shv" : !shvdn ? "shvdn" : !mod ? "mod" : "";
@@ -273,6 +275,20 @@ public partial class MainWindow : Window
             Buttons(mod
                 ? new[] { Btn("Folder", OpenScripts), Btn("Remove", RemoveMod) }
                 : new[] { Btn("Install", InstallMod, next == "mod") }),
+            false));
+
+        SetupPanel.Children.Add(Row(Dot(loader), "Mods loader (RageOpenV)",
+            loader ? "Installed" : "Needed for forced clothes: Get it, then Pick file",
+            Buttons(loader
+                ? new[] { Btn("Update", PickRageOpenV) }
+                : new[] { Btn("Get", () => Open(Installer.RageOpenVPage)), Btn("Pick file", PickRageOpenV) }),
+            false));
+
+        SetupPanel.Children.Add(Row(Dot(clothes), "Forced clothes",
+            clothes ? "On: beach, strippers and nude-only NPCs wear full clothes" : "Puts full clothes on NPCs that only have nude outfits",
+            Buttons(clothes
+                ? new[] { Btn("Redo", async () => await ApplyClothes()), Btn("Remove", RemoveClothes) }
+                : new[] { Btn("Apply", async () => await ApplyClothes(), loader && mod && next == "") }),
             true));
 
         for (int i = 1; i < SetupPanel.Children.Count; i++) SetupPanel.Children[i].IsEnabled = hasGame;
@@ -376,6 +392,43 @@ public partial class MainWindow : Window
         if (!await Ask("Remove ModestyMod?", "Your settings and saved outfits are kept.", "Remove", "Cancel")) return;
         try { Installer.UninstallMod(game); Toast("ModestyMod removed"); }
         catch (IOException) { await Ask("File in use", "Close GTA V and try again."); }
+        catch (Exception ex) { await Error(ex); }
+        Refresh();
+    }
+
+    void PickRageOpenV()
+    {
+        var dlg = new OpenFileDialog { Filter = "RageOpenV (zip or asi)|*.zip;*.asi", Title = "Pick the RageOpenV.zip you downloaded" };
+        if (dlg.ShowDialog(this) != true) return;
+        try { Installer.InstallRageOpenV(game, dlg.FileName); Toast("Mods loader installed"); }
+        catch (IOException) { _ = Ask("File in use", "Close GTA V and try again."); }
+        catch (Exception ex) { _ = Error(ex); }
+        Refresh();
+    }
+
+    async Task ApplyClothes()
+    {
+        if (!Installer.HasModsLoader(game))
+        {
+            await Ask("Mods loader needed", "Install RageOpenV first (the row above), otherwise GTA won't load the clothes.");
+            return;
+        }
+        if (!await Ask("Apply forced clothes?",
+                "Makes clothed copies of the beach, stripper and nude-only NPC models in your mods folder (about 5 GB). " +
+                "Your original game files aren't touched. GTA must be closed.", "Apply", "Cancel")) return;
+        try
+        {
+            await Installer.ApplyForcedClothesAsync(game, new Progress<string>(Toast));
+            Toast("Forced clothes on. Start GTA to see it");
+        }
+        catch (Exception ex) { await Error(ex); }
+        Refresh();
+    }
+
+    async void RemoveClothes()
+    {
+        if (!await Ask("Remove forced clothes?", "Deletes the clothed copies from your mods folder.", "Remove", "Cancel")) return;
+        try { Installer.RemoveForcedClothes(game); Toast("Forced clothes removed"); }
         catch (Exception ex) { await Error(ex); }
         Refresh();
     }
