@@ -59,6 +59,8 @@ namespace ModestyMod
         readonly Dictionary<int, (Ped original, Ped dancer)> clubDancers = new Dictionary<int, (Ped, Ped)>();
         readonly HashSet<int> dressedHandles = new HashSet<int>(); // already wearing their outfit
         int nextDressedReset;
+        int nextSuppress;
+        bool suppressing;
         static readonly (string dict, string clip)[] DanceAnims =
         {
             ("anim@amb@nightclub@mini@dance@dance_solo@female@var_a@", "high_center"),
@@ -89,7 +91,7 @@ namespace ModestyMod
 
             Tick += OnTick;
             KeyDown += OnKeyDown;
-            Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); };
+            Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); UpdateSuppression(false); };
             Interval = 0; // every frame (needed for controls + cutscene dressing)
         }
 
@@ -187,6 +189,7 @@ namespace ModestyMod
             if (Game.GameTime < nextScan) return;
             nextScan = Game.GameTime + cfg.ScanIntervalMs;
             if (Game.GameTime >= nextDressedReset) { dressedHandles.Clear(); nextDressedReset = Game.GameTime + 5000; }
+            if (Game.GameTime >= nextSuppress) { UpdateSuppression(cfg.SwapNpcs); nextSuppress = Game.GameTime + 5000; }
 
             if (cfg.StripClub) HandleClub(player, inClub);
             if (cfg.DressPeds || cfg.SwapNpcs) HandleNearbyPeds(player);
@@ -223,6 +226,22 @@ namespace ModestyMod
         // =====================================================================
         // 1 + 2. ambient NPCs: dress, otherwise swap
         // =====================================================================
+        // Tells GTA's population system to stop spawning revealing ambient NPCs at all,
+        // so we only ever swap the few that already exist (big FPS win near beaches).
+        // Models with a saved covered outfit keep spawning, they just get dressed.
+        void UpdateSuppression(bool on)
+        {
+            if (!on && !suppressing) return;
+            var models = revealingFemale.Concat(revealingMale);
+            foreach (int h in models)
+            {
+                bool suppress = on && !cfg.Outfits.ContainsKey(h) &&
+                                (revealingFemale.Contains(h) || cfg.IncludeMale);
+                Function.Call(Hash.SET_PED_MODEL_IS_SUPPRESSED, h, suppress);
+            }
+            suppressing = on;
+        }
+
         void HandleNearbyPeds(Ped player)
         {
             int budget = cfg.MaxSwapsPerScan;
@@ -577,7 +596,8 @@ namespace ModestyMod
         void SetEnabled(bool on)
         {
             enabled = on;
-            if (!on) { CleanupDancers(); RestoreHidden(); }
+            if (!on) { CleanupDancers(); RestoreHidden(); UpdateSuppression(false); }
+            else nextSuppress = 0;
             skipHandles.Clear();
             Notify(on ? "~g~ON" : "~r~OFF");
         }
