@@ -207,6 +207,11 @@ static class Program
             copy.ScanStructure(null, e => Console.WriteLine("   scan: " + e));
             if (copy.LastException != null) throw new Exception("couldn't read copied archive " + dst, copy.LastException);
 
+            // like CodeWalker's editor: switch the copy (and every nested archive) to the open mod format first,
+            // since the original NG encryption can't be re-applied
+            Console.WriteLine("   converting copy to mod format ...");
+            RpfFile.EnsureValidEncryption(copy, null, true);
+
             var byPath = new Dictionary<string, RpfFileEntry>();
             foreach (var f in Walk(copy))
                 if (f.AllEntries != null)
