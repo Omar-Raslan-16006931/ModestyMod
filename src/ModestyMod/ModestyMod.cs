@@ -55,7 +55,17 @@ namespace ModestyMod
         readonly List<Model> clothedFemale = new List<Model>();
         readonly List<Model> clothedMale = new List<Model>();
 
-        readonly List<Ped> clubDancers = new List<Ped>();   // clothed dancers we spawned
+        // real stripper (hidden) -> clothed dancer standing in her spot
+        readonly Dictionary<int, (Ped original, Ped dancer)> clubDancers = new Dictionary<int, (Ped, Ped)>();
+        readonly HashSet<int> dressedHandles = new HashSet<int>(); // already wearing their outfit
+        int nextDressedReset;
+        static readonly (string dict, string clip)[] DanceAnims =
+        {
+            ("anim@amb@nightclub@mini@dance@dance_solo@female@var_a@", "high_center"),
+            ("anim@amb@nightclub@mini@dance@dance_solo@female@var_b@", "high_center"),
+            ("anim@amb@nightclub@dancers@crowddance_facedj@", "hi_dance_facedj_09_v2_female^1"),
+            ("special_ped@mountain_dancer@monologue_3@monologue_3a", "mnt_dnc_buttwag"),
+        };
         readonly HashSet<int> skipHandles = new HashSet<int>(); // peds we decided not to touch
         readonly List<Ped> cutsceneTargets = new List<Ped>();
         readonly List<Ped> hiddenPeds = new List<Ped>();
@@ -99,6 +109,14 @@ namespace ModestyMod
             FillModels(clothedFemale, cfg.ClothedFemale);
             FillModels(clothedMale, cfg.ClothedMale);
             skipHandles.Clear();
+            dressedHandles.Clear();
+
+            // keep replacement models + dance anims loaded so swaps don't stutter
+            foreach (var m in clothedFemale) m.Request();
+            foreach (var m in clothedMale) m.Request();
+            foreach (var a in DanceAnims)
+                if (Function.Call<bool>(Hash.DOES_ANIM_DICT_EXIST, a.dict))
+                    Function.Call(Hash.REQUEST_ANIM_DICT, a.dict);
 
             if (announce) Notify("Settings reloaded");
         }
@@ -168,6 +186,7 @@ namespace ModestyMod
 
             if (Game.GameTime < nextScan) return;
             nextScan = Game.GameTime + cfg.ScanIntervalMs;
+            if (Game.GameTime >= nextDressedReset) { dressedHandles.Clear(); nextDressedReset = Game.GameTime + 5000; }
 
             if (cfg.StripClub) HandleClub(player, inClub);
             if (cfg.DressPeds || cfg.SwapNpcs) HandleNearbyPeds(player);
@@ -181,9 +200,10 @@ namespace ModestyMod
         // dressing
         // =====================================================================
         // Puts the saved outfit on a ped. Returns true if the model has an outfit.
-        bool Dress(Ped ped)
+        bool Dress(Ped ped, bool force = false)
         {
             if (!cfg.Outfits.TryGetValue(ped.Model.Hash, out var outfit)) return false;
+            if (!force && dressedHandles.Contains(ped.Handle)) return true;
             bool changed = false;
             foreach (var p in outfit)
             {
@@ -196,6 +216,7 @@ namespace ModestyMod
                 changed = true;
             }
             if (changed) dressedCount++;
+            dressedHandles.Add(ped.Handle);
             return true;
         }
 
@@ -232,8 +253,10 @@ namespace ModestyMod
         Ped Swap(Ped old, List<Model> pool, bool wander)
         {
             if (pool.Count == 0) return null;
-            Model model = pool[rng.Next(pool.Count)];
-            if (!model.Request(1000)) return null;
+            // only use models that are already loaded (no waiting = no stutter)
+            var ready = pool.Where(m => m.IsLoaded).ToList();
+            if (ready.Count == 0) { foreach (var m in pool) m.Request(); return null; }
+            Model model = ready[rng.Next(ready.Count)];
 
             Vector3 pos = old.Position;
             float heading = old.Heading;
@@ -243,7 +266,6 @@ namespace ModestyMod
             old.Delete();
 
             Ped fresh = World.CreatePed(model, pos, heading);
-            model.MarkAsNoLongerNeeded();
             if (fresh == null || !fresh.Exists()) return null;
 
             if (veh != null && veh.Exists())
@@ -271,29 +293,75 @@ namespace ModestyMod
                 return;
             }
 
+            // keep existing dancers in sync with the (hidden) stripper they replace
+            foreach (var key in clubDancers.Keys.ToList())
+            {
+                var (orig, dancer) = clubDancers[key];
+                if (orig == null || !orig.Exists() || orig.IsDead)
+                {
+                    if (dancer != null && dancer.Exists()) dancer.Delete();
+                    clubDancers.Remove(key);
+                    continue;
+                }
+                if (orig.IsVisible) orig.IsVisible = false; // the club script may un-hide her
+                if (dancer == null || !dancer.Exists()) { clubDancers.Remove(key); continue; }
+                if (dancer.Position.DistanceTo(orig.Position) > 1.0f)
+                {
+                    Vector3 o = orig.Position;
+                    Function.Call(Hash.SET_ENTITY_COORDS_NO_OFFSET, dancer.Handle, o.X, o.Y, o.Z, false, false, false);
+                    dancer.Heading = orig.Heading;
+                }
+            }
+
+            int budget = 2;
             foreach (Ped ped in World.GetNearbyPeds(player, cfg.ClubRadius + 10f))
             {
+                if (budget <= 0) break;
                 if (ped == null || !ped.Exists() || ped.IsPlayer || ped.IsDead) continue;
-                if (!strippers.Contains(ped.Model.Hash)) continue;
+                if (!strippers.Contains(ped.Model.Hash) || clubDancers.ContainsKey(ped.Handle)) continue;
 
-                if (Dress(ped)) continue; // covered outfit saved -> keep her, just dressed
+                if (Dress(ped)) continue; // covered outfit saved -> just dress her
 
-                clubDancers.RemoveAll(d => d == null || !d.Exists());
-                if (clubDancers.Count >= 12) { ped.Delete(); continue; } // respawn safety cap
+                var ready = clothedFemale.Where(m => m.IsLoaded).ToList();
+                if (ready.Count == 0) { foreach (var m in clothedFemale) m.Request(); return; }
 
-                Ped dancer = Swap(ped, clothedFemale, wander: false);
-                if (dancer == null) continue;
-                swappedCount++;
-                Function.Call(Hash.TASK_START_SCENARIO_IN_PLACE, dancer.Handle, "WORLD_HUMAN_PARTYING", 0, true);
+                Ped dancer = World.CreatePed(ready[rng.Next(ready.Count)], ped.Position, ped.Heading);
+                if (dancer == null || !dancer.Exists()) continue;
+
+                ped.IsVisible = false;                      // hide the real one, keep her alive
+                Function.Call(Hash.SET_ENTITY_COLLISION, ped.Handle, false, false);
                 dancer.BlockPermanentEvents = true;
-                clubDancers.Add(dancer);
+                Dance(dancer);
+                clubDancers[ped.Handle] = (ped, dancer);
+                swappedCount++;
+                budget--;
             }
         }
 
+        void Dance(Ped ped)
+        {
+            foreach (var (dict, clip) in DanceAnims)
+            {
+                if (!Function.Call<bool>(Hash.HAS_ANIM_DICT_LOADED, dict)) continue;
+                Function.Call(Hash.TASK_PLAY_ANIM, ped.Handle, dict, clip, 8.0f, -8.0f, -1, 1, 0.0f, false, false, false);
+                return;
+            }
+            // no dance anim loaded yet -> at least don't stand frozen
+            Function.Call(Hash.TASK_START_SCENARIO_IN_PLACE, ped.Handle, "WORLD_HUMAN_PARTYING", 0, true);
+        }
+
+        // removes our dancers and brings the real strippers back
         void CleanupDancers()
         {
-            foreach (var d in clubDancers)
-                if (d != null && d.Exists()) d.Delete();
+            foreach (var (orig, dancer) in clubDancers.Values)
+            {
+                if (dancer != null && dancer.Exists()) dancer.Delete();
+                if (orig != null && orig.Exists())
+                {
+                    orig.IsVisible = true;
+                    Function.Call(Hash.SET_ENTITY_COLLISION, orig.Handle, true, true);
+                }
+            }
             clubDancers.Clear();
         }
 
@@ -318,7 +386,7 @@ namespace ModestyMod
             foreach (var ped in cutsceneTargets)
             {
                 if (ped == null || !ped.Exists()) continue;
-                if (Dress(ped)) continue;
+                if (Dress(ped, force: true)) continue;
                 if (cfg.CutsceneHideFallback && IsRevealing(ped.Model.Hash))
                 {
                     if (ped.IsVisible)
@@ -570,8 +638,8 @@ namespace ModestyMod
         public bool CutsceneHideFallback = true;
 
         public float ScanRadius = 120f;
-        public int ScanIntervalMs = 400;
-        public int MaxSwapsPerScan = 4;
+        public int ScanIntervalMs = 600;
+        public int MaxSwapsPerScan = 2;
 
         public Keys ToggleKey = Keys.F10;
         public Keys OverlayKey = Keys.F11;

@@ -16,8 +16,10 @@ static class Installer
     public static string ModIni(string game) => Path.Combine(Scripts(game), "ModestyMod.ini");
 
     // ---------------- status ----------------
+    // Enhanced loads Script Hook through xinput1_4.dll, Legacy through dinput8.dll
     public static bool HasScriptHookV(string g) =>
-        File.Exists(Path.Combine(g, "ScriptHookV.dll")) && File.Exists(Path.Combine(g, "dinput8.dll"));
+        File.Exists(Path.Combine(g, "ScriptHookV.dll")) &&
+        File.Exists(Path.Combine(g, GameFinder.IsEnhanced(g) ? "xinput1_4.dll" : "dinput8.dll"));
 
     public static bool HasShvdn(string g) =>
         File.Exists(Path.Combine(g, "ScriptHookVDotNet.asi")) && File.Exists(Path.Combine(g, "ScriptHookVDotNet3.dll"));
@@ -35,19 +37,21 @@ static class Installer
     // ---------------- Script Hook V (can't be redistributed -> user picks the zip) ----------------
     public static void InstallScriptHookVFromZip(string game, string zipPath)
     {
+        // same as the official HOW_TO_INSTALL: copy everything from bin\ to the game folder
+        var wanted = new[] { "ScriptHookV.dll", "dinput8.dll", "xinput1_4.dll", "args.txt", "NativeTrainer.asi" };
         using var zip = ZipFile.OpenRead(zipPath);
-        int copied = 0;
+        bool gotHook = false;
         foreach (var e in zip.Entries)
         {
-            if (e.Name.Equals("ScriptHookV.dll", StringComparison.OrdinalIgnoreCase) ||
-                e.Name.Equals("dinput8.dll", StringComparison.OrdinalIgnoreCase))
-            {
-                e.ExtractToFile(Path.Combine(game, e.Name), overwrite: true);
-                copied++;
-            }
+            if (!wanted.Contains(e.Name, StringComparer.OrdinalIgnoreCase)) continue;
+            var dest = Path.Combine(game, e.Name);
+            // keep the user's own launch args if they already have them
+            if (e.Name.Equals("args.txt", StringComparison.OrdinalIgnoreCase) && File.Exists(dest)) continue;
+            e.ExtractToFile(dest, overwrite: true);
+            if (e.Name.Equals("ScriptHookV.dll", StringComparison.OrdinalIgnoreCase)) gotHook = true;
         }
-        if (copied < 2)
-            throw new InvalidOperationException("That zip doesn't look like Script Hook V (ScriptHookV.dll / dinput8.dll not found).");
+        if (!gotHook)
+            throw new InvalidOperationException("That zip doesn't look like Script Hook V (ScriptHookV.dll not found).");
     }
 
     // ---------------- Script Hook V .NET Enhanced (open source, auto-download) ----------------
