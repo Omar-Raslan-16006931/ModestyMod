@@ -154,7 +154,7 @@ namespace ModestyMod
         static void Fill(HashSet<int> set, IEnumerable<string> names)
         {
             set.Clear();
-            foreach (var n in names) set.Add(new Model(n).Hash);
+            foreach (var n in names) set.Add(Config.ParseModelKey(n));
         }
 
         static void FillModels(List<Model> list, IEnumerable<string> names)
@@ -824,12 +824,13 @@ namespace ModestyMod
         public float ClubRadius = 28f;
 
         public List<string> RevealingFemale = new List<string>
-            { "a_f_y_topless_01", "a_f_y_beach_01", "a_f_y_beach_02", "a_f_m_beach_01", "a_f_m_fatcult_01" };
+            { "a_f_y_topless_01", "a_f_y_beach_01", "a_f_y_beach_02", "a_f_m_beach_01", "a_f_m_fatcult_01", "u_f_y_poppymich" };
         public List<string> RevealingMale = new List<string>
         {
             "a_m_y_beach_01", "a_m_y_beach_02", "a_m_y_beach_03", "a_m_m_beach_01", "a_m_m_beach_02",
             "a_m_y_musclbeac_01", "a_m_y_musclbeac_02",
             "a_m_m_acult_01", "a_m_o_acult_01", "a_m_o_acult_02", "a_m_y_acult_01", "a_m_y_acult_02",
+            "u_m_y_justin",
         };
         public List<string> Strippers = new List<string> { "s_f_y_stripper_01", "s_f_y_stripper_02", "s_f_y_stripperlite" };
         public List<string> CutsceneModels = new List<string> { "csb_stripper_01", "csb_stripper_02" };
@@ -911,7 +912,7 @@ namespace ModestyMod
         }
 
         // "0x1A2B3C4D" or a model name like "a_f_y_beach_01"
-        static int ParseModelKey(string key)
+        internal static int ParseModelKey(string key)
         {
             if (key.StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
                 uint.TryParse(key.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var u))
