@@ -31,13 +31,10 @@ The launcher checks for updates every time it opens.
 ## For the dev (releasing an update)
 Builds run on GitHub Actions (Windows), so you don't need Visual Studio.
 
-```bash
-git add -A && git commit -m "my change"
-git tag v1.0.1
-git push && git push origin v1.0.1
-```
+1. Change the number in `VERSION` (e.g. `1.0.1`)
+2. Commit and push to `main`
 
-The workflow builds `ModestyMod.dll` + `ModestyLauncher.exe`, creates the Release,
+The workflow builds `ModestyMod.dll` + `ModestyLauncher.exe`, creates the Release `v1.0.1`,
 and every launcher picks the update up the next time it opens.
 
 ## Tuning
