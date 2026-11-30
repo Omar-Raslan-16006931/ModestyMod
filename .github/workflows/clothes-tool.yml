@@ -1,0 +1,53 @@
+# Builds the ModestyClothes tool (ped model replacer) and attaches it to the "tools" pre-release.
+# Pre-releases are ignored by the launcher's auto-updater.
+
+name: Clothes tool
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/**", ".github/workflows/clothes-tool.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CODEWALKER_COMMIT: 485d56bec00262ed7fa472261cce7bbc6202b96e
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get CodeWalker (open source, dexyfex)
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none https://github.com/dexyfex/CodeWalker external/codewalker
+          git -C external/codewalker checkout $env:CODEWALKER_COMMIT
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          foreach ($rid in "linux-x64","win-x64") {
+            dotnet publish tools/ModestyClothes/ModestyClothes.csproj -c Release -r $rid --self-contained true `
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o "out/$rid"
+          }
+          Compress-Archive -Path out/win-x64/* -DestinationPath ModestyClothes-win-x64.zip -Force
+          tar -czf ModestyClothes-linux-x64.tar.gz -C out/linux-x64 .
+
+      - name: Upload to "tools" pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view tools --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create tools --repo "${{ github.repository }}" --prerelease --title "Tools" --notes "Helper tools for ModestyMod (not the mod itself)."
+          }
+          gh release upload tools ModestyClothes-linux-x64.tar.gz ModestyClothes-win-x64.zip --repo "${{ github.repository }}" --clobber
