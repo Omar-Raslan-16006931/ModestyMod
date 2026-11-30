@@ -60,6 +60,7 @@ namespace ModestyMod
         readonly HashSet<int> dressedHandles = new HashSet<int>(); // already wearing their outfit
         int nextDressedReset;
         int nextSuppress;
+        readonly List<Ped> protectedHidden = new List<Ped>(); // story NPCs we hid instead of swapping
         bool suppressing;
         static readonly (string dict, string clip)[] DanceAnims =
         {
@@ -91,7 +92,7 @@ namespace ModestyMod
 
             Tick += OnTick;
             KeyDown += OnKeyDown;
-            Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); UpdateSuppression(false); };
+            Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); RestoreProtected(); UpdateSuppression(false); };
             Interval = 0; // every frame (needed for controls + cutscene dressing)
         }
 
@@ -269,9 +270,13 @@ namespace ModestyMod
             suppressing = on;
         }
 
+        static bool PoolReady(List<Model> pool) => pool.Any(m => m.IsLoaded);
+
         void HandleNearbyPeds(Ped player)
         {
             int budget = cfg.MaxSwapsPerScan;
+            protectedHidden.RemoveAll(p => p == null || !p.Exists());
+
             foreach (Ped ped in World.GetNearbyPeds(player, cfg.ScanRadius))
             {
                 if (ped == null || !ped.Exists() || ped.IsPlayer || ped.IsDead) continue;
@@ -280,20 +285,41 @@ namespace ModestyMod
                 // dressing is safe for every ped, mission peds included
                 if (cfg.DressPeds && Dress(ped)) continue;
 
-                if (!cfg.SwapNpcs || budget <= 0 || skipHandles.Contains(ped.Handle)) continue;
                 bool female = revealingFemale.Contains(hash);
                 bool male = cfg.IncludeMale && revealingMale.Contains(hash);
                 if (!female && !male) continue;
 
-                if (!cfg.SwapMissionPeds && IsMissionEntity(ped)) { skipHandles.Add(ped.Handle); continue; }
+                // story / location NPCs (e.g. the cult camp): hide instead of swapping,
+                // so missions keep working
+                if (!cfg.SwapMissionPeds && IsMissionEntity(ped))
+                {
+                    if (cfg.HideMissionPeds && ped.IsVisible)
+                    {
+                        ped.IsVisible = false;
+                        if (!protectedHidden.Contains(ped)) protectedHidden.Add(ped);
+                    }
+                    continue;
+                }
 
-                if (Swap(ped, female ? clothedFemale : clothedMale, wander: true) != null)
+                if (!cfg.SwapNpcs || budget <= 0 || skipHandles.Contains(ped.Handle)) continue;
+
+                var pool = female ? clothedFemale : clothedMale;
+                if (!PoolReady(pool)) { RequestModels(); continue; } // models still loading: retry next scan
+
+                if (Swap(ped, pool, wander: true) != null)
                 {
                     budget--;
                     swappedCount++;
                 }
                 else skipHandles.Add(ped.Handle);
             }
+        }
+
+        void RestoreProtected()
+        {
+            foreach (var p in protectedHidden)
+                if (p != null && p.Exists()) p.IsVisible = true;
+            protectedHidden.Clear();
         }
 
         Ped Swap(Ped old, List<Model> pool, bool wander)
@@ -657,8 +683,8 @@ namespace ModestyMod
         void SetEnabled(bool on)
         {
             enabled = on;
-            if (!on) { CleanupDancers(); RestoreHidden(); UpdateSuppression(false); ReleaseModels(); }
-            else { nextSuppress = 0; RequestModels(); }
+            if (!on) { CleanupDancers(); RestoreHidden(); RestoreProtected(); UpdateSuppression(false); ReleaseModels(); }
+            else { nextSuppress = 0; nextScan = 0; dressedHandles.Clear(); RequestModels(); }
             skipHandles.Clear();
             Notify(on ? "~g~ON" : "~r~OFF");
         }
@@ -717,6 +743,7 @@ namespace ModestyMod
         public bool StripClub = true;
         public bool CutsceneClothes = true;
         public bool CutsceneHideFallback = true;
+        public bool HideMissionPeds = true;
 
         public float ScanRadius = 80f;
         public int ScanIntervalMs = 1000;
@@ -776,6 +803,7 @@ namespace ModestyMod
             c.StripClub = Bool(map, "Features.StripClub", c.StripClub);
             c.CutsceneClothes = Bool(map, "Features.CutsceneClothes", c.CutsceneClothes);
             c.CutsceneHideFallback = Bool(map, "Features.CutsceneHideFallback", c.CutsceneHideFallback);
+            c.HideMissionPeds = Bool(map, "Features.HideMissionPeds", c.HideMissionPeds);
 
             c.ScanRadius = Float(map, "Tuning.ScanRadius", c.ScanRadius);
             c.ScanIntervalMs = (int)Float(map, "Tuning.ScanIntervalMs", c.ScanIntervalMs);

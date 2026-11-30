@@ -38,7 +38,7 @@ static class Installer
     public static void InstallScriptHookVFromZip(string game, string zipPath)
     {
         // same as the official HOW_TO_INSTALL: copy everything from bin\ to the game folder
-        var wanted = new[] { "ScriptHookV.dll", "dinput8.dll", "xinput1_4.dll", "args.txt", "NativeTrainer.asi" };
+        var wanted = new[] { "ScriptHookV.dll", "dinput8.dll", "xinput1_4.dll", "args.txt" }; // NativeTrainer left out on purpose (F8 menu replaces it)
         using var zip = ZipFile.OpenRead(zipPath);
         bool gotHook = false;
         foreach (var e in zip.Entries)

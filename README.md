@@ -5,8 +5,9 @@ Removes nudity from GTA V single-player:
 - NPCs with no covered outfit get swapped for a clothed NPC
 - Vanilla Unicorn: dancers dressed (or swapped), private dances blocked
 - Cutscenes are never skipped: characters are dressed live (hidden only if no outfit exists)
+- Story/location NPCs that can't be swapped (like the cult camp) are hidden instead, so missions keep working
 - Live keys: **F8** menu · **F10** on/off · **F11** test overlay · **F9** Outfit Studio
-- **F8 menu** (arrows + Enter): modesty toggles, god mode, never wanted, infinite ammo, super jump, fast run, teleport, spawn cars/weapons, time and weather
+- **F8 menu** (arrows + Enter): modesty toggles, auto-teleport to waypoint, god mode, never wanted, infinite ammo, super jump, fast run, teleport, spawn cars/weapons, time and weather
 
 ## Outfit Studio (F9)
 Each NPC model only has the clothes Rockstar made for it, so you pick the covered combo once:

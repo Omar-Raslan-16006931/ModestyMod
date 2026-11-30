@@ -76,6 +76,8 @@ namespace ModestyMod
         // cheats
         bool godMode, neverWanted, infiniteAmmo, superJump, fastRun;
         bool godWasOn, fastWasOn;
+        bool autoTeleport;
+        Vector3 lastWaypoint;
         int timeIndex = 1, weatherIndex;
 
         static readonly string[] TimeNames = { "Morning", "Noon", "Evening", "Night" };
@@ -123,6 +125,7 @@ namespace ModestyMod
                 .Toggle("Strip club", () => cfg.StripClub, v => SetSetting("StripClub", v))
                 .Toggle("Cutscene clothes", () => cfg.CutsceneClothes, v => SetSetting("CutsceneClothes", v))
                 .Toggle("Hide if no outfit", () => cfg.CutsceneHideFallback, v => SetSetting("CutsceneHideFallback", v))
+                .Toggle("Hide story NPCs", () => cfg.HideMissionPeds, v => SetSetting("HideMissionPeds", v))
                 .Toggle("Test overlay", () => overlay, v => overlay = v)
                 .Do("Open Outfit Studio", () => { CloseMenu(); OpenStudio(); });
 
@@ -141,7 +144,9 @@ namespace ModestyMod
                 })
                 .Do("Clear wanted level", () => { Game.Player.WantedLevel = 0; Notify("Wanted level cleared"); });
 
-            var teleport = new Menu("Teleport").Do("To map waypoint", () => pendingAction = TeleportToWaypoint);
+            var teleport = new Menu("Teleport")
+                .Toggle("Auto-teleport to waypoint", () => autoTeleport, v => { autoTeleport = v; lastWaypoint = Vector3.Zero; })
+                .Do("To map waypoint", () => pendingAction = TeleportToWaypoint);
             foreach (var (name, pos) in Places)
                 teleport.Do(name, () => pendingAction = () => TeleportTo(pos, name));
 
@@ -186,6 +191,7 @@ namespace ModestyMod
                 case "StripClub": cfg.StripClub = value; if (!value) CleanupDancers(); break;
                 case "CutsceneClothes": cfg.CutsceneClothes = value; break;
                 case "CutsceneHideFallback": cfg.CutsceneHideFallback = value; break;
+                case "HideMissionPeds": cfg.HideMissionPeds = value; if (!value) RestoreProtected(); break;
             }
             try
             {
@@ -319,6 +325,21 @@ namespace ModestyMod
             if (neverWanted && p.WantedLevel > 0) p.WantedLevel = 0;
             if (infiniteAmmo) Function.Call(Hash.SET_PED_INFINITE_AMMO_CLIP, ped.Handle, true);
             if (superJump) Function.Call(Hash.SET_SUPER_JUMP_THIS_FRAME, p.Handle);
+
+            // auto-teleport: jump as soon as a new waypoint is placed
+            if (autoTeleport)
+            {
+                if (Game.IsWaypointActive)
+                {
+                    Vector3 wp = World.WaypointPosition;
+                    if (wp.DistanceTo2D(lastWaypoint) > 2f && pendingAction == null)
+                    {
+                        lastWaypoint = wp;
+                        pendingAction = TeleportToWaypoint;
+                    }
+                }
+                else lastWaypoint = Vector3.Zero;
+            }
 
             if (fastRun != fastWasOn)
             {
