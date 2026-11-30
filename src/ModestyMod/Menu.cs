@@ -117,8 +117,29 @@ namespace ModestyMod
         // =====================================================================
         Menu BuildMenu()
         {
+            var lineupMenu = new Menu("Outfit Lineup")
+                .Picker("NPC type", new[] { "" }, () => 0, d => { }) // replaced below with a live picker
+                .Do("Spawn lineup", () => pendingAction = SpawnLineup)
+                .Do("Clear lineup", ClearLineup);
+            lineupMenu.Items[0] = new MenuItem
+            {
+                Text = "NPC type",
+                Value = () => "< " + LineupModelName() + " >",
+                Change = d => { lineupModelIndex += d; LineupModelName(); },
+                Enter = () => pendingAction = SpawnLineup,
+            };
+            lineupMenu.Items.Insert(2, new MenuItem
+            {
+                Text = "Pick number",
+                Value = () => lineup.Count == 0 ? "-" : "< #" + (lineupPick + 1) + " >",
+                Change = d => { if (lineup.Count > 0) lineupPick = (lineupPick + d + lineup.Count) % lineup.Count; },
+                Enter = SaveLineupPick,
+            });
+            lineupMenu.Items.Insert(3, new MenuItem { Text = "Save picked outfit", Enter = SaveLineupPick });
+
             var modesty = new Menu("Modesty")
                 .Toggle("Mod enabled", () => enabled, SetEnabled)
+                .Toggle("Looks-only mode", () => cfg.LooksOnly, v => SetSetting("LooksOnly", v))
                 .Toggle("Dress NPCs", () => cfg.DressPeds, v => SetSetting("DressPeds", v))
                 .Toggle("Swap if no outfit", () => cfg.SwapNpcs, v => SetSetting("SwapNpcs", v))
                 .Toggle("Shirtless men", () => cfg.IncludeMale, v => SetSetting("IncludeMale", v))
@@ -128,6 +149,7 @@ namespace ModestyMod
                 .Toggle("Replace story NPCs", () => cfg.HideMissionPeds, v => SetSetting("HideMissionPeds", v))
                 .Toggle("Test overlay", () => overlay, v => overlay = v)
                 .Do("Mark nearest NPC as naked", MarkNearestRevealing)
+                .Open(lineupMenu)
                 .Do("Open Outfit Studio", () => { CloseMenu(); OpenStudio(); });
 
             var player = new Menu("Player")
@@ -193,6 +215,11 @@ namespace ModestyMod
                 case "CutsceneClothes": cfg.CutsceneClothes = value; break;
                 case "CutsceneHideFallback": cfg.CutsceneHideFallback = value; break;
                 case "HideMissionPeds": cfg.HideMissionPeds = value; if (!value) RestoreProtected(); break;
+                case "LooksOnly":
+                    cfg.LooksOnly = value;
+                    if (value) { RestoreProtected(); CleanupDancers(); UpdateSuppression(false); }
+                    nextSuppress = 0; nextScan = 0; skipHandles.Clear();
+                    break;
             }
             try
             {

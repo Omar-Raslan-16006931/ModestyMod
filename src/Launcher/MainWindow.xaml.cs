@@ -20,6 +20,7 @@ public partial class MainWindow : Window
 
     static readonly (string label, string sub, string section, string key, bool def)[] SettingRows =
     {
+        ("Looks-only mode", "Changes clothes only, never replaces an NPC", "Features", "LooksOnly", true),
         ("Dress NPCs", "Puts saved covered outfits on NPCs", "Features", "DressPeds", true),
         ("Swap if no outfit", "Replaces uncovered NPCs with clothed ones", "Features", "SwapNpcs", true),
         ("Shirtless men", "Covers shirtless beach guys and cult members", "Features", "IncludeMale", true),

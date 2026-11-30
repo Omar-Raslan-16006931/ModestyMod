@@ -94,7 +94,7 @@ namespace ModestyMod
 
             Tick += OnTick;
             KeyDown += OnKeyDown;
-            Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); RestoreProtected(); UpdateSuppression(false); };
+            Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); RestoreProtected(); UpdateSuppression(false); ClearLineup(); };
             Interval = 0; // every frame (needed for controls + cutscene dressing)
         }
 
@@ -194,6 +194,7 @@ namespace ModestyMod
 
             MenuFrame();
             CheatsTick();
+            LineupFrame();
             if (studio) StudioFrame(player);
             else if (overlay && !menuOpen) DrawOverlay(player);
 
@@ -221,7 +222,7 @@ namespace ModestyMod
             if (Game.GameTime < nextScan) return;
             nextScan = Game.GameTime + cfg.ScanIntervalMs;
             if (Game.GameTime >= nextDressedReset) { dressedHandles.Clear(); nextDressedReset = Game.GameTime + 5000; }
-            if (Game.GameTime >= nextSuppress) { UpdateSuppression(cfg.SwapNpcs); nextSuppress = Game.GameTime + 5000; }
+            if (Game.GameTime >= nextSuppress) { UpdateSuppression(cfg.SwapNpcs && !cfg.LooksOnly); nextSuppress = Game.GameTime + 5000; }
 
             if (cfg.StripClub) HandleClub(player, inClub);
             if (cfg.DressPeds || cfg.SwapNpcs) HandleNearbyPeds(player);
@@ -283,10 +284,13 @@ namespace ModestyMod
             foreach (Ped ped in World.GetNearbyPeds(player, cfg.ScanRadius))
             {
                 if (ped == null || !ped.Exists() || ped.IsPlayer || ped.IsDead) continue;
+                if (lineup.Count > 0 && lineup.Any(l => l.ped != null && l.ped.Handle == ped.Handle)) continue;
                 int hash = ped.Model.Hash;
 
                 // dressing is safe for every ped, mission peds included
                 if (cfg.DressPeds && Dress(ped)) continue;
+
+                if (cfg.LooksOnly) continue; // looks-only: dressing above is all we do
 
                 bool female = revealingFemale.Contains(hash);
                 bool male = cfg.IncludeMale && revealingMale.Contains(hash);
@@ -469,6 +473,7 @@ namespace ModestyMod
                 if (!strippers.Contains(ped.Model.Hash) || clubDancers.ContainsKey(ped.Handle)) continue;
 
                 if (Dress(ped)) continue; // covered outfit saved -> just dress her
+                if (cfg.LooksOnly) continue; // looks-only: no replacement dancers
 
                 var ready = clothedFemale.Where(m => m.IsLoaded).ToList();
                 if (ready.Count == 0) { foreach (var m in clothedFemale) m.Request(); return; }
@@ -810,6 +815,7 @@ namespace ModestyMod
         public bool CutsceneClothes = true;
         public bool CutsceneHideFallback = true;
         public bool HideMissionPeds = true;
+        public bool LooksOnly = true; // only change clothes on the same NPC: never delete, swap or stand in
 
         public float ScanRadius = 80f;
         public int ScanIntervalMs = 1000;
@@ -871,6 +877,7 @@ namespace ModestyMod
             c.CutsceneClothes = Bool(map, "Features.CutsceneClothes", c.CutsceneClothes);
             c.CutsceneHideFallback = Bool(map, "Features.CutsceneHideFallback", c.CutsceneHideFallback);
             c.HideMissionPeds = Bool(map, "Features.HideMissionPeds", c.HideMissionPeds);
+            c.LooksOnly = Bool(map, "Features.LooksOnly", c.LooksOnly);
 
             c.ScanRadius = Float(map, "Tuning.ScanRadius", c.ScanRadius);
             c.ScanIntervalMs = (int)Float(map, "Tuning.ScanIntervalMs", c.ScanIntervalMs);

@@ -7,6 +7,8 @@ Removes nudity from GTA V single-player:
 - Cutscenes are never skipped: characters are dressed live (hidden only if no outfit exists)
 - Story/location NPCs that can't be deleted (like the cult camp) get a clothed stand-in that walks with them, so missions keep working
 - Live keys: **F8** menu · **F10** on/off · **F11** test overlay · **F9** Outfit Studio
+- **Looks-only mode** (on by default): only changes clothes on the same NPC, never deletes or replaces it
+- **Outfit Lineup** (F8 > Modesty): spawns an NPC type in every clothing combo with numbers, pick the covered one and save it
 - **F8 menu** (arrows + Enter): modesty toggles, auto-teleport to waypoint, god mode, never wanted, infinite ammo, super jump, fast run, teleport, spawn cars/weapons, time and weather
 
 ## Outfit Studio (F9)
