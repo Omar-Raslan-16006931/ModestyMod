@@ -32,7 +32,7 @@ namespace ModestyMod
         public override string ToString() => $"{Comp}:{Drawable}:{Texture}";
     }
 
-    public class Main : Script
+    public partial class Main : Script
     {
         // ---------- settings ----------
         Config cfg;
@@ -104,6 +104,7 @@ namespace ModestyMod
             try { iniStamp = File.Exists(iniPath) ? File.GetLastWriteTimeUtc(iniPath) : DateTime.MinValue; }
             catch { iniStamp = DateTime.MinValue; }
 
+            ReleaseModels(); // let go of the previous config's models first
             Fill(revealingFemale, cfg.RevealingFemale);
             Fill(revealingMale, cfg.RevealingMale);
             Fill(strippers, cfg.Strippers);
@@ -113,14 +114,38 @@ namespace ModestyMod
             skipHandles.Clear();
             dressedHandles.Clear();
 
-            // keep replacement models + dance anims loaded so swaps don't stutter
+            // Keep only a couple of replacement models loaded. Every loaded model eats
+            // streaming memory, and on 4 GB GPUs that costs more FPS than it saves.
+            clothedFemale.RemoveRange(Math.Min(2, clothedFemale.Count), Math.Max(0, clothedFemale.Count - 2));
+            clothedMale.RemoveRange(Math.Min(2, clothedMale.Count), Math.Max(0, clothedMale.Count - 2));
+            if (cfg.Enabled) RequestModels();
+
+            if (announce) Notify("Settings reloaded");
+        }
+
+        void RequestModels()
+        {
             foreach (var m in clothedFemale) m.Request();
             foreach (var m in clothedMale) m.Request();
+        }
+
+        void ReleaseModels()
+        {
+            foreach (var m in clothedFemale) m.MarkAsNoLongerNeeded();
+            foreach (var m in clothedMale) m.MarkAsNoLongerNeeded();
+            foreach (var a in DanceAnims) Function.Call(Hash.REMOVE_ANIM_DICT, a.dict);
+            danceLoaded = false;
+        }
+
+        // dance anims only get loaded once you're actually in the club
+        bool danceLoaded;
+        void LoadDanceAnims()
+        {
+            if (danceLoaded) return;
             foreach (var a in DanceAnims)
                 if (Function.Call<bool>(Hash.DOES_ANIM_DICT_EXIST, a.dict))
                     Function.Call(Hash.REQUEST_ANIM_DICT, a.dict);
-
-            if (announce) Notify("Settings reloaded");
+            danceLoaded = true;
         }
 
         static void Fill(HashSet<int> set, IEnumerable<string> names)
@@ -164,8 +189,10 @@ namespace ModestyMod
             Ped player = Game.Player.Character;
             if (player == null || !player.Exists()) return;
 
+            MenuFrame();
+            CheatsTick();
             if (studio) StudioFrame(player);
-            else if (overlay) DrawOverlay(player);
+            else if (overlay && !menuOpen) DrawOverlay(player);
 
             if (!enabled) return;
 
@@ -309,8 +336,14 @@ namespace ModestyMod
             if (!inClub)
             {
                 if (clubDancers.Count > 0) CleanupDancers();
+                if (danceLoaded)
+                {
+                    foreach (var a in DanceAnims) Function.Call(Hash.REMOVE_ANIM_DICT, a.dict);
+                    danceLoaded = false;
+                }
                 return;
             }
+            LoadDanceAnims();
 
             // keep existing dancers in sync with the (hidden) stripper they replace
             foreach (var key in clubDancers.Keys.ToList())
@@ -463,6 +496,7 @@ namespace ModestyMod
 
         void StudioFrame(Ped player)
         {
+            BlockMenuControls(); // arrows/Enter shouldn't open the phone
             // stop numpad keys from also moving the car / camera
             Game.DisableControlThisFrame(GTA.Control.VehicleFlyPitchUpOnly);
             Game.DisableControlThisFrame(GTA.Control.VehicleFlyPitchDownOnly);
@@ -470,7 +504,7 @@ namespace ModestyMod
             var lines = new List<string> { "~y~OUTFIT STUDIO~w~   [F9] close" };
             if (studioPed == null || !studioPed.Exists())
             {
-                lines.Add("No NPC nearby. Walk up to one and press NumPad1.");
+                lines.Add("No NPC nearby. Walk up to one and press Tab.");
                 DrawLines(lines);
                 return;
             }
@@ -488,13 +522,38 @@ namespace ModestyMod
             lines.Add($"Model: {HashKey(h)}   " + (cfg.Outfits.ContainsKey(h) ? "~g~outfit saved~w~" : "~r~no outfit~w~"));
             lines.Add($"Part [{studioComp}] {CompNames[studioComp]}   ({(studioChanged.Contains(studioComp) ? "~y~changed~w~" : "original")})");
             lines.Add($"Clothing {d + 1}/{Math.Max(dMax, 1)}   Color {t + 1}/{Math.Max(tMax, 1)}");
-            lines.Add("Num7/9 part   Num4/6 clothing   Num8/2 color");
-            lines.Add("Num5 SAVE for this model   Num3 delete saved   Num1 next NPC");
+            lines.Add("Up/Down part   Left/Right clothing   PgUp/PgDn color");
+            lines.Add("Enter SAVE for this model   Delete remove saved   Tab next NPC");
             DrawLines(lines);
+        }
+
+        void OpenStudio()
+        {
+            studio = true;
+            StudioPickTarget(Game.Player.Character, next: false);
+        }
+
+        // arrow-key layout (works without a numpad) mapped onto the numpad layout
+        static Keys StudioArrows(Keys k)
+        {
+            switch (k)
+            {
+                case Keys.Up: return Keys.NumPad7;       // previous part
+                case Keys.Down: return Keys.NumPad9;     // next part
+                case Keys.Left: return Keys.NumPad4;     // previous clothing
+                case Keys.Right: return Keys.NumPad6;    // next clothing
+                case Keys.PageUp: return Keys.NumPad8;   // next color
+                case Keys.PageDown: return Keys.NumPad2; // previous color
+                case Keys.Enter: return Keys.NumPad5;    // save
+                case Keys.Delete: return Keys.NumPad3;   // delete saved
+                case Keys.Tab: return Keys.NumPad1;      // next NPC
+                default: return k;
+            }
         }
 
         void StudioKey(Keys key, Ped player)
         {
+            key = StudioArrows(key);
             if (key == Keys.NumPad1) { StudioPickTarget(player, next: true); return; }
             if (studioPed == null || !studioPed.Exists()) return;
 
@@ -536,7 +595,7 @@ namespace ModestyMod
 
         void StudioSave()
         {
-            if (studioChanged.Count == 0) { Notify("Change some clothes first (Num4/6)"); return; }
+            if (studioChanged.Count == 0) { Notify("Change some clothes first (Left/Right)"); return; }
             int h = studioPed.Model.Hash;
 
             // merge with what's already saved for this model
@@ -582,13 +641,15 @@ namespace ModestyMod
         {
             Ped player = Game.Player.Character;
 
+            if (e.KeyCode == cfg.MenuKey) { if (menuOpen) CloseMenu(); else OpenMenu(); return; }
+            if (menuOpen) { MenuKey(e.KeyCode); return; }
+
             if (e.KeyCode == cfg.ToggleKey) SetEnabled(!enabled);
             else if (e.KeyCode == cfg.OverlayKey) overlay = !overlay;
             else if (e.KeyCode == cfg.StudioKey)
             {
-                studio = !studio;
-                if (studio) StudioPickTarget(player, next: false);
-                else StudioRelease();
+                if (studio) { studio = false; StudioRelease(); }
+                else OpenStudio();
             }
             else if (studio) StudioKey(e.KeyCode, player);
         }
@@ -596,8 +657,8 @@ namespace ModestyMod
         void SetEnabled(bool on)
         {
             enabled = on;
-            if (!on) { CleanupDancers(); RestoreHidden(); UpdateSuppression(false); }
-            else nextSuppress = 0;
+            if (!on) { CleanupDancers(); RestoreHidden(); UpdateSuppression(false); ReleaseModels(); }
+            else { nextSuppress = 0; RequestModels(); }
             skipHandles.Clear();
             Notify(on ? "~g~ON" : "~r~OFF");
         }
@@ -622,7 +683,7 @@ namespace ModestyMod
             Vector3 pos = player.Position;
             DrawLines(new List<string>
             {
-                "ModestyMod " + (enabled ? "~g~ON" : "~r~OFF") + "~w~   F10 toggle   F9 outfit studio",
+                "ModestyMod " + (enabled ? "~g~ON" : "~r~OFF") + "~w~   F8 menu   F10 toggle   F9 outfit studio",
                 "Dress: " + OnOff(cfg.DressPeds) + "  Swap: " + OnOff(cfg.SwapNpcs) + "  Shirtless men: " + OnOff(cfg.IncludeMale) +
                     "  Club: " + OnOff(cfg.StripClub) + "  Cutscenes: " + OnOff(cfg.CutsceneClothes),
                 $"Dressed: {dressedCount}   Swapped: {swappedCount}   Hidden in cutscenes: {hiddenCount}   Outfits saved: {cfg.Outfits.Count}",
@@ -657,13 +718,14 @@ namespace ModestyMod
         public bool CutsceneClothes = true;
         public bool CutsceneHideFallback = true;
 
-        public float ScanRadius = 120f;
-        public int ScanIntervalMs = 600;
+        public float ScanRadius = 80f;
+        public int ScanIntervalMs = 1000;
         public int MaxSwapsPerScan = 2;
 
         public Keys ToggleKey = Keys.F10;
         public Keys OverlayKey = Keys.F11;
         public Keys StudioKey = Keys.F9;
+        public Keys MenuKey = Keys.F8;
 
         public Vector3 ClubCenter = new Vector3(116.0f, -1293.0f, 28.3f);
         public float ClubRadius = 28f;
@@ -729,6 +791,7 @@ namespace ModestyMod
             c.ToggleKey = Key(map, "Keys.Toggle", c.ToggleKey);
             c.OverlayKey = Key(map, "Keys.Overlay", c.OverlayKey);
             c.StudioKey = Key(map, "Keys.OutfitStudio", c.StudioKey);
+            c.MenuKey = Key(map, "Keys.Menu", c.MenuKey);
 
             c.RevealingFemale = List(map, "Models.RevealingFemale", c.RevealingFemale);
             c.RevealingMale = List(map, "Models.RevealingMale", c.RevealingMale);

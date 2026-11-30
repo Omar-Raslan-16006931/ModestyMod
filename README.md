@@ -5,14 +5,15 @@ Removes nudity from GTA V single-player:
 - NPCs with no covered outfit get swapped for a clothed NPC
 - Vanilla Unicorn: dancers dressed (or swapped), private dances blocked
 - Cutscenes are never skipped: characters are dressed live (hidden only if no outfit exists)
-- Live keys: **F10** on/off · **F11** test overlay · **F9** Outfit Studio
+- Live keys: **F8** menu · **F10** on/off · **F11** test overlay · **F9** Outfit Studio
+- **F8 menu** (arrows + Enter): modesty toggles, god mode, never wanted, infinite ammo, super jump, fast run, teleport, spawn cars/weapons, time and weather
 
 ## Outfit Studio (F9)
 Each NPC model only has the clothes Rockstar made for it, so you pick the covered combo once:
-1. Walk up to an NPC, press **F9** (Num Lock ON). An arrow marks the NPC.
-2. **Num7/9** pick the body part, **Num4/6** change clothing, **Num8/2** change color.
-3. **Num5** saves it. Every NPC of that model (cutscenes too) wears it from now on.
-4. **Num1** next NPC, **Num3** delete the saved outfit, **F9** close.
+1. Walk up to an NPC, press **F9**. An arrow marks the NPC.
+2. **Up/Down** pick the body part, **Left/Right** change clothing, **PgUp/PgDn** change color.
+3. **Enter** saves it. Every NPC of that model (cutscenes too) wears it from now on.
+4. **Tab** next NPC, **Delete** removes the saved outfit, **F9** close. (Numpad keys still work too.)
 
 Outfits are stored in `scripts/ModestyMod.ini` under `[Outfits]` and survive updates.
 
