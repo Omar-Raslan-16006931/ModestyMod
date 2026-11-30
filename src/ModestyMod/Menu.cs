@@ -125,7 +125,7 @@ namespace ModestyMod
                 .Toggle("Strip club", () => cfg.StripClub, v => SetSetting("StripClub", v))
                 .Toggle("Cutscene clothes", () => cfg.CutsceneClothes, v => SetSetting("CutsceneClothes", v))
                 .Toggle("Hide if no outfit", () => cfg.CutsceneHideFallback, v => SetSetting("CutsceneHideFallback", v))
-                .Toggle("Hide story NPCs", () => cfg.HideMissionPeds, v => SetSetting("HideMissionPeds", v))
+                .Toggle("Replace story NPCs", () => cfg.HideMissionPeds, v => SetSetting("HideMissionPeds", v))
                 .Toggle("Test overlay", () => overlay, v => overlay = v)
                 .Do("Open Outfit Studio", () => { CloseMenu(); OpenStudio(); });
 

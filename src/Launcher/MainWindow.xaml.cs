@@ -26,7 +26,7 @@ public partial class MainWindow : Window
         ("Strip club", "Dresses dancers and blocks private dances", "Features", "StripClub", true),
         ("Cutscene clothes", "Dresses characters live without skipping", "Features", "CutsceneClothes", true),
         ("Hide if no outfit", "Hides uncovered characters during cutscenes", "Features", "CutsceneHideFallback", true),
-        ("Hide story NPCs", "Hides naked story NPCs that can't be swapped", "Features", "HideMissionPeds", true),
+        ("Replace story NPCs", "Puts a clothed stand-in over story NPCs", "Features", "HideMissionPeds", true),
         ("Mission NPC swap", "Swaps story NPCs too (may break missions)", "Features", "SwapMissionPeds", false),
     };
 

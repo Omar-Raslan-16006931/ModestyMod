@@ -60,7 +60,9 @@ namespace ModestyMod
         readonly HashSet<int> dressedHandles = new HashSet<int>(); // already wearing their outfit
         int nextDressedReset;
         int nextSuppress;
-        readonly List<Ped> protectedHidden = new List<Ped>(); // story NPCs we hid instead of swapping
+        // story NPC (invisible, still runs its mission logic) -> clothed stand-in that follows it
+        readonly Dictionary<int, (Ped orig, Ped standIn, bool moving)> standIns = new Dictionary<int, (Ped, Ped, bool)>();
+        int nextStandInSync;
         bool suppressing;
         static readonly (string dict, string clip)[] DanceAnims =
         {
@@ -214,6 +216,8 @@ namespace ModestyMod
             }
             if (hiddenPeds.Count > 0) RestoreHidden();
 
+            SyncStandIns();
+
             if (Game.GameTime < nextScan) return;
             nextScan = Game.GameTime + cfg.ScanIntervalMs;
             if (Game.GameTime >= nextDressedReset) { dressedHandles.Clear(); nextDressedReset = Game.GameTime + 5000; }
@@ -275,7 +279,6 @@ namespace ModestyMod
         void HandleNearbyPeds(Ped player)
         {
             int budget = cfg.MaxSwapsPerScan;
-            protectedHidden.RemoveAll(p => p == null || !p.Exists());
 
             foreach (Ped ped in World.GetNearbyPeds(player, cfg.ScanRadius))
             {
@@ -289,14 +292,15 @@ namespace ModestyMod
                 bool male = cfg.IncludeMale && revealingMale.Contains(hash);
                 if (!female && !male) continue;
 
-                // story / location NPCs (e.g. the cult camp): hide instead of swapping,
-                // so missions keep working
+                // story / location NPCs (e.g. the cult camp): can't delete them without
+                // breaking missions, so they go invisible and a clothed stand-in takes their place
                 if (!cfg.SwapMissionPeds && IsMissionEntity(ped))
                 {
-                    if (cfg.HideMissionPeds && ped.IsVisible)
+                    if (cfg.HideMissionPeds && !standIns.ContainsKey(ped.Handle))
                     {
-                        ped.IsVisible = false;
-                        if (!protectedHidden.Contains(ped)) protectedHidden.Add(ped);
+                        var p = female ? clothedFemale : clothedMale;
+                        if (!PoolReady(p)) { RequestModels(); continue; }
+                        AddStandIn(ped, p);
                     }
                     continue;
                 }
@@ -315,11 +319,77 @@ namespace ModestyMod
             }
         }
 
+        void AddStandIn(Ped orig, List<Model> pool)
+        {
+            var ready = pool.Where(m => m.IsLoaded).ToList();
+            Ped sub = World.CreatePed(ready[rng.Next(ready.Count)], orig.Position, orig.Heading);
+            if (sub == null || !sub.Exists()) return;
+
+            orig.IsVisible = false;                     // keeps collision + mission logic
+            Function.Call(Hash.SET_ENTITY_NO_COLLISION_ENTITY, sub.Handle, orig.Handle, false);
+            sub.BlockPermanentEvents = true;            // don't run off when shots fire
+            standIns[orig.Handle] = (orig, sub, false);
+            swappedCount++;
+        }
+
+        // keeps every stand-in on top of its invisible original
+        void SyncStandIns()
+        {
+            if (standIns.Count == 0 || Game.GameTime < nextStandInSync) return;
+            nextStandInSync = Game.GameTime + 300;
+
+            foreach (var key in standIns.Keys.ToList())
+            {
+                var (orig, sub, moving) = standIns[key];
+                if (orig == null || !orig.Exists() || sub == null || !sub.Exists())
+                {
+                    if (sub != null && sub.Exists()) sub.Delete();
+                    standIns.Remove(key);
+                    continue;
+                }
+                if (orig.IsDead) { if (!sub.IsDead) sub.Kill(); continue; }
+                if (orig.IsVisible) orig.IsVisible = false; // scripts may un-hide it
+
+                float dist = sub.Position.DistanceTo(orig.Position);
+                float speed = Function.Call<float>(Hash.GET_ENTITY_SPEED, orig.Handle);
+                bool nowMoving = speed > 0.4f;
+
+                if (dist > 4f || orig.IsInVehicle())
+                {
+                    // too far behind (or got in a car): snap back to the original
+                    Vector3 o = orig.Position;
+                    Function.Call(Hash.SET_ENTITY_COORDS_NO_OFFSET, sub.Handle, o.X, o.Y, o.Z, false, false, false);
+                    sub.Heading = orig.Heading;
+                    nowMoving = !nowMoving; // force a fresh task below
+                }
+
+                if (nowMoving != moving)
+                {
+                    if (nowMoving)
+                        Function.Call(Hash.TASK_GO_TO_ENTITY, sub.Handle, orig.Handle, -1, 0.3f,
+                            speed > 3f ? 3f : speed > 1.8f ? 2f : 1f, 1073741824, 0);
+                    else
+                    {
+                        sub.Task.ClearAll();
+                        sub.Heading = orig.Heading;
+                    }
+                    standIns[key] = (orig, sub, nowMoving);
+                }
+                else if (!nowMoving && Math.Abs(sub.Heading - orig.Heading) > 20f)
+                {
+                    sub.Heading = orig.Heading;
+                }
+            }
+        }
+
         void RestoreProtected()
         {
-            foreach (var p in protectedHidden)
-                if (p != null && p.Exists()) p.IsVisible = true;
-            protectedHidden.Clear();
+            foreach (var (orig, sub, _) in standIns.Values)
+            {
+                if (sub != null && sub.Exists()) sub.Delete();
+                if (orig != null && orig.Exists()) orig.IsVisible = true;
+            }
+            standIns.Clear();
         }
 
         Ped Swap(Ped old, List<Model> pool, bool wander)
@@ -407,7 +477,7 @@ namespace ModestyMod
                 if (dancer == null || !dancer.Exists()) continue;
 
                 ped.IsVisible = false;                      // hide the real one, keep her alive
-                Function.Call(Hash.SET_ENTITY_COLLISION, ped.Handle, false, false);
+                Function.Call(Hash.SET_ENTITY_NO_COLLISION_ENTITY, dancer.Handle, ped.Handle, false);
                 dancer.BlockPermanentEvents = true;
                 Dance(dancer);
                 clubDancers[ped.Handle] = (ped, dancer);
@@ -434,11 +504,7 @@ namespace ModestyMod
             foreach (var (orig, dancer) in clubDancers.Values)
             {
                 if (dancer != null && dancer.Exists()) dancer.Delete();
-                if (orig != null && orig.Exists())
-                {
-                    orig.IsVisible = true;
-                    Function.Call(Hash.SET_ENTITY_COLLISION, orig.Handle, true, true);
-                }
+                if (orig != null && orig.Exists()) orig.IsVisible = true;
             }
             clubDancers.Clear();
         }
