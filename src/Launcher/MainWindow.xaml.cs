@@ -13,7 +13,6 @@ public partial class MainWindow : Window
 {
     string game;
     bool loading;
-    bool firstBuild = true;
     bool? setupOpen;   // null = automatic (open while something required is missing)
     bool busy;
     int toastId;
@@ -65,30 +64,6 @@ public partial class MainWindow : Window
         Anim(RootY, TranslateTransform.YProperty, 0, 360);
     }
 
-    static void Stagger(Panel panel, int startDelay)
-    {
-        int i = 0;
-        foreach (UIElement child in panel.Children)
-        {
-            var t = new TranslateTransform(0, 6);
-            child.RenderTransform = t;
-            child.Opacity = 0;
-            Anim(child, OpacityProperty, 1, 240, startDelay + i * 35);
-            Anim(t, TranslateTransform.YProperty, 0, 280, startDelay + i * 35);
-            i++;
-        }
-    }
-
-    static void Pulse(UIElement e)
-    {
-        e.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.3, TimeSpan.FromMilliseconds(900))
-        {
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-        });
-    }
-
     async void Toast(string msg)
     {
         int id = ++toastId;
@@ -110,7 +85,7 @@ public partial class MainWindow : Window
         DialogNo.Visibility = no == null ? Visibility.Collapsed : Visibility.Visible;
         DialogLayer.Visibility = Visibility.Visible;
         Anim(DialogLayer, OpacityProperty, 1, 150);
-        DialogScale.ScaleX = DialogScale.ScaleY = 0.96;
+        DialogScale.ScaleX = DialogScale.ScaleY = 0.97;
         Anim(DialogScale, ScaleTransform.ScaleXProperty, 1, 180);
         Anim(DialogScale, ScaleTransform.ScaleYProperty, 1, 180);
         dialogTcs = new TaskCompletionSource<bool>();
@@ -209,7 +184,7 @@ public partial class MainWindow : Window
         {
             Content = text,
             Style = (Style)FindResource(primary ? "Primary" : "Ghost"),
-            Margin = new Thickness(5, 0, 0, 0),
+            Margin = new Thickness(8, 0, 0, 0),
         };
         b.Click += (_, _) => onClick();
         return b;
@@ -217,22 +192,22 @@ public partial class MainWindow : Window
 
     FrameworkElement Row(UIElement left, string title, string sub, UIElement right, bool last, bool subIsInstruction = false)
     {
-        var g = new Grid { Margin = new Thickness(10, 7, 8, 7) };
+        var g = new Grid { Margin = new Thickness(16, 12, 12, 12) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         if (left != null) { Grid.SetColumn(left, 0); g.Children.Add(left); }
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-        text.Children.Add(new TextBlock { Text = title, Foreground = B("Text1"), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        text.Children.Add(new TextBlock { Text = title, Foreground = B("Text1"), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
         if (!string.IsNullOrEmpty(sub))
             text.Children.Add(new TextBlock
             {
                 Text = sub,
                 Foreground = subIsInstruction ? B("Accent") : B("Text2"),
-                FontSize = 10.5,
-                Margin = new Thickness(0, 1, 0, 0),
+                FontSize = 12,
+                Margin = new Thickness(0, 2, 0, 0),
                 TextWrapping = subIsInstruction ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
@@ -248,11 +223,10 @@ public partial class MainWindow : Window
     {
         var dot = new System.Windows.Shapes.Ellipse
         {
-            Width = 7, Height = 7,
+            Width = 8, Height = 8,
             Fill = B(ok ? "Good" : optional ? "Text3" : "Warn"),
-            Margin = new Thickness(2, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center,
         };
-        if (!ok && !optional) Pulse(dot);
         return dot;
     }
 
@@ -284,7 +258,6 @@ public partial class MainWindow : Window
     {
         game = GameFinder.Find();
         Refresh();
-        Stagger(SettingsPanel, 220);
 
         if (game != null && Installer.HasMod(game) && !Installer.ModUpToDate(game))
         {
@@ -357,7 +330,6 @@ public partial class MainWindow : Window
             true, !clothesFresh));
 
         for (int i = 1; i < SetupPanel.Children.Count; i++) SetupPanel.Children[i].IsEnabled = hasGame;
-        if (firstBuild) { Stagger(SetupPanel, 100); firstBuild = false; }
 
         // fold setup away once the required steps are done (unless the user opened it)
         bool open = setupOpen ?? required > 0;
@@ -396,7 +368,6 @@ public partial class MainWindow : Window
         bool on = MasterToggle.IsChecked == true;
         string title = !canEdit ? "Almost ready" : on ? "Protection on" : "Protection off";
         string sub = !canEdit ? "Finish the setup steps below" : on ? "Applies live in-game · F10 toggles" : "Paused until you turn it back on";
-        if (HeroTitle.Text != title) { HeroTitle.Opacity = 0; Anim(HeroTitle, OpacityProperty, 1, 200); }
         HeroTitle.Text = title;
         HeroSub.Text = sub;
 
@@ -413,7 +384,6 @@ public partial class MainWindow : Window
         bool open = SetupPanel.Visibility != Visibility.Visible;
         setupOpen = open;
         Refresh();
-        if (open) Stagger(SetupPanel, 0);
     }
 
     // =====================================================================
