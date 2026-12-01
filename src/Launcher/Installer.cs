@@ -56,7 +56,7 @@ static class Installer
     }
 
     // ---------------- Script Hook V .NET Enhanced (open source, auto-download) ----------------
-    public static async Task InstallShvdnAsync(string game, IProgress<string> log)
+    public static async Task InstallShvdnAsync(string game, IProgress<string> log, IProgress<double> pct = null)
     {
         log.Report("Looking up latest Script Hook V .NET Enhanced...");
         var rel = await GitHub.LatestReleaseAsync(ShvdnRepo)
@@ -66,7 +66,7 @@ static class Installer
 
         log.Report($"Downloading {asset.Name} ({rel.Tag})...");
         var tmp = Path.Combine(Path.GetTempPath(), "shvdne_" + Guid.NewGuid().ToString("N") + ".zip");
-        await GitHub.DownloadAsync(asset.Url, tmp);
+        await GitHub.DownloadAsync(asset.Url, tmp, pct);
 
         try
         {
@@ -151,7 +151,7 @@ static class Installer
     public static bool GameRunning() =>
         Process.GetProcessesByName("GTA5_Enhanced").Length > 0 || Process.GetProcessesByName("GTA5").Length > 0;
 
-    public static async Task ApplyForcedClothesAsync(string game, IProgress<string> log)
+    public static async Task ApplyForcedClothesAsync(string game, IProgress<string> log, IProgress<double> pct = null)
     {
         if (GameRunning()) throw new InvalidOperationException("Close GTA V first.");
 
@@ -159,7 +159,8 @@ static class Installer
         Directory.CreateDirectory(toolDir);
         var zipPath = Path.Combine(toolDir, "ModestyClothes-win-x64.zip");
         log.Report("Downloading the clothing tool...");
-        await GitHub.DownloadAsync($"https://github.com/{Updater.Repo}/releases/download/tools/ModestyClothes-win-x64.zip", zipPath);
+        await GitHub.DownloadAsync($"https://github.com/{Updater.Repo}/releases/download/tools/ModestyClothes-win-x64.zip", zipPath,
+            pct == null ? null : new Progress<double>(v => pct.Report(v * 0.15))); // download = first 15%
         var exeDir = Path.Combine(toolDir, "ModestyClothes");
         if (Directory.Exists(exeDir)) Directory.Delete(exeDir, true);
         ZipFile.ExtractToDirectory(zipPath, exeDir);
@@ -182,7 +183,13 @@ static class Installer
         while ((line = await p.StandardOutput.ReadLineAsync()) != null)
         {
             all.AppendLine(line);
-            if (line.StartsWith("PROGRESS ")) log.Report("Clothing models " + line.Substring(9).Split(' ')[0] + "...");
+            if (line.StartsWith("PROGRESS "))
+            {
+                var nm = line.Substring(9).Split(' ')[0].Split('/');
+                if (nm.Length == 2 && double.TryParse(nm[0], out var a) && double.TryParse(nm[1], out var b) && b > 0)
+                    pct?.Report(0.15 + 0.85 * (a - 1) / b);
+                log.Report("Clothing models " + line.Substring(9).Split(' ')[0]);
+            }
         }
         await p.WaitForExitAsync();
         File.WriteAllText(Path.Combine(toolDir, "last-run.log"), all.ToString());

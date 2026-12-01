@@ -47,14 +47,14 @@ static class Updater
         return rel;
     }
 
-    public static async Task ApplyAsync(Release rel)
+    public static async Task ApplyAsync(Release rel, IProgress<double> pct = null)
     {
         var asset = rel.Assets.First(a => a.Name.Equals(AssetName, StringComparison.OrdinalIgnoreCase));
         var exe = ExePath;
         var fresh = exe + ".new";
         var old = exe + ".old";
 
-        await GitHub.DownloadAsync(asset.Url, fresh);
+        await GitHub.DownloadAsync(asset.Url, fresh, pct);
 
         if (File.Exists(old)) File.Delete(old);
         File.Move(exe, old);      // allowed while running

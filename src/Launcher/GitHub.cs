@@ -40,12 +40,24 @@ static class GitHub
         }
     }
 
-    public static async Task DownloadAsync(string url, string path)
+    /// Downloads a file; reports 0..1 progress when the server sends a size.
+    public static async Task DownloadAsync(string url, string path, IProgress<double> progress = null)
     {
         using var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
         resp.EnsureSuccessStatusCode();
+        long total = resp.Content.Headers.ContentLength ?? -1;
+        await using var src = await resp.Content.ReadAsStreamAsync();
         await using var fs = File.Create(path);
-        await resp.Content.CopyToAsync(fs);
+        var buf = new byte[81920];
+        long done = 0;
+        int n;
+        while ((n = await src.ReadAsync(buf)) > 0)
+        {
+            await fs.WriteAsync(buf.AsMemory(0, n));
+            done += n;
+            if (total > 0) progress?.Report((double)done / total);
+        }
+        progress?.Report(1);
     }
 
     /// "v1.2.3" -> 1.2.3

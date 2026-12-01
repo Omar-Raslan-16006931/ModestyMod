@@ -14,21 +14,25 @@ public partial class MainWindow : Window
     string game;
     bool loading;
     bool firstBuild = true;
+    bool? setupOpen;   // null = automatic (open while something required is missing)
+    bool busy;
     int toastId;
     TaskCompletionSource<bool> dialogTcs;
-    readonly List<(CheckBox box, string section, string key, bool def)> toggles = new();
+    readonly List<(CheckBox box, string section, string key, bool def, FrameworkElement row)> toggles = new();
 
-    static readonly (string label, string sub, string section, string key, bool def)[] SettingRows =
+    static readonly (string label, string sub, string key, bool def)[] SettingRows =
     {
-        ("Looks-only mode", "Changes clothes only, never replaces an NPC", "Features", "LooksOnly", true),
-        ("Dress NPCs", "Puts saved covered outfits on NPCs", "Features", "DressPeds", true),
-        ("Swap if no outfit", "Replaces uncovered NPCs with clothed ones", "Features", "SwapNpcs", true),
-        ("Shirtless men", "Covers shirtless beach guys and cult members", "Features", "IncludeMale", true),
-        ("Strip club", "Dresses dancers and blocks private dances", "Features", "StripClub", true),
-        ("Cutscene clothes", "Dresses characters live without skipping", "Features", "CutsceneClothes", true),
-        ("Hide if no outfit", "Hides uncovered characters during cutscenes", "Features", "CutsceneHideFallback", true),
-        ("Replace story NPCs", "Puts a clothed stand-in over story NPCs", "Features", "HideMissionPeds", true),
+        ("Looks-only mode", "Changes clothes only, never replaces an NPC", "LooksOnly", true),
+        ("Dress NPCs", "Puts saved covered outfits on NPCs", "DressPeds", true),
+        ("Swap if no outfit", "Replaces uncovered NPCs with clothed ones", "SwapNpcs", true),
+        ("Shirtless men", "Covers shirtless beach guys and cult members", "IncludeMale", true),
+        ("Strip club", "Dresses dancers and blocks private dances", "StripClub", true),
+        ("Cutscene clothes", "Dresses characters live without skipping", "CutsceneClothes", true),
+        ("Hide if no outfit", "Hides uncovered characters during cutscenes", "CutsceneHideFallback", true),
+        ("Replace story NPCs", "Puts a clothed stand-in over story NPCs", "HideMissionPeds", true),
     };
+    // these only do something when Looks-only mode is off
+    static readonly HashSet<string> NeedsSwapping = new() { "SwapNpcs", "HideMissionPeds" };
 
     Brush B(string key) => (Brush)FindResource(key);
 
@@ -57,8 +61,8 @@ public partial class MainWindow : Window
 
     void PlayEntrance()
     {
-        Anim(Root, OpacityProperty, 1, 320);
-        Anim(RootY, TranslateTransform.YProperty, 0, 380);
+        Anim(Root, OpacityProperty, 1, 300);
+        Anim(RootY, TranslateTransform.YProperty, 0, 360);
     }
 
     static void Stagger(Panel panel, int startDelay)
@@ -66,36 +70,35 @@ public partial class MainWindow : Window
         int i = 0;
         foreach (UIElement child in panel.Children)
         {
-            var t = new TranslateTransform(0, 8);
+            var t = new TranslateTransform(0, 6);
             child.RenderTransform = t;
             child.Opacity = 0;
-            Anim(child, OpacityProperty, 1, 260, startDelay + i * 40);
-            Anim(t, TranslateTransform.YProperty, 0, 300, startDelay + i * 40);
+            Anim(child, OpacityProperty, 1, 240, startDelay + i * 35);
+            Anim(t, TranslateTransform.YProperty, 0, 280, startDelay + i * 35);
             i++;
         }
     }
 
     static void Pulse(UIElement e)
     {
-        var a = new DoubleAnimation(1, 0.3, TimeSpan.FromMilliseconds(900))
+        e.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.3, TimeSpan.FromMilliseconds(900))
         {
             AutoReverse = true,
             RepeatBehavior = RepeatBehavior.Forever,
             EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-        };
-        e.BeginAnimation(OpacityProperty, a);
+        });
     }
 
     async void Toast(string msg)
     {
         int id = ++toastId;
         ToastText.Text = msg;
-        Anim(ToastBox, OpacityProperty, 1, 180);
-        Anim(ToastY, TranslateTransform.YProperty, 0, 220);
+        Anim(ToastBox, OpacityProperty, 1, 160);
+        Anim(ToastY, TranslateTransform.YProperty, 0, 200);
         await Task.Delay(2200);
-        if (id != toastId) return; // a newer toast took over
-        Anim(ToastBox, OpacityProperty, 0, 220);
-        Anim(ToastY, TranslateTransform.YProperty, 12, 220);
+        if (id != toastId) return;
+        Anim(ToastBox, OpacityProperty, 0, 200);
+        Anim(ToastY, TranslateTransform.YProperty, 10, 200);
     }
 
     Task<bool> Ask(string title, string text, string yes = "OK", string no = null)
@@ -106,18 +109,18 @@ public partial class MainWindow : Window
         DialogNo.Content = no ?? "";
         DialogNo.Visibility = no == null ? Visibility.Collapsed : Visibility.Visible;
         DialogLayer.Visibility = Visibility.Visible;
-        Anim(DialogLayer, OpacityProperty, 1, 160);
+        Anim(DialogLayer, OpacityProperty, 1, 150);
         DialogScale.ScaleX = DialogScale.ScaleY = 0.96;
-        Anim(DialogScale, ScaleTransform.ScaleXProperty, 1, 200);
-        Anim(DialogScale, ScaleTransform.ScaleYProperty, 1, 200);
+        Anim(DialogScale, ScaleTransform.ScaleXProperty, 1, 180);
+        Anim(DialogScale, ScaleTransform.ScaleYProperty, 1, 180);
         dialogTcs = new TaskCompletionSource<bool>();
         return dialogTcs.Task;
     }
 
     async void CloseDialog(bool result)
     {
-        Anim(DialogLayer, OpacityProperty, 0, 140);
-        await Task.Delay(150);
+        Anim(DialogLayer, OpacityProperty, 0, 130);
+        await Task.Delay(140);
         DialogLayer.Visibility = Visibility.Collapsed;
         dialogTcs?.TrySetResult(result);
     }
@@ -126,6 +129,57 @@ public partial class MainWindow : Window
     void DialogNo_Click(object s, RoutedEventArgs e) => CloseDialog(false);
 
     Task Error(Exception ex) => Ask("Something went wrong", ex.Message);
+
+    // =====================================================================
+    // progress bar
+    // =====================================================================
+    void ShowProgress(string label)
+    {
+        busy = true;
+        ProgressLabel.Text = label;
+        ProgressPct.Text = "";
+        ProgressFill.Width = 0;
+        ProgressShimmer.Visibility = Visibility.Visible;  // indeterminate until a % arrives
+        ShimmerX.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-70, Math.Max(200, ProgressTrack.ActualWidth), TimeSpan.FromMilliseconds(1100))
+        { RepeatBehavior = RepeatBehavior.Forever });
+        if (ProgressPanel.Visibility != Visibility.Visible)
+        {
+            ProgressPanel.Visibility = Visibility.Visible;
+            ProgressPanel.Opacity = 0;
+            Anim(ProgressPanel, OpacityProperty, 1, 180);
+        }
+        SetupPanel.IsEnabled = false;
+    }
+
+    void SetProgress(double v)
+    {
+        v = Math.Clamp(v, 0, 1);
+        if (ProgressShimmer.Visibility == Visibility.Visible)
+        {
+            ProgressShimmer.Visibility = Visibility.Collapsed;
+            ShimmerX.BeginAnimation(TranslateTransform.XProperty, null);
+        }
+        ProgressPct.Text = $"{v * 100:0}%";
+        Anim(ProgressFill, WidthProperty, ProgressTrack.ActualWidth * v, 200);
+    }
+
+    void SetProgressLabel(string text) => ProgressLabel.Text = text;
+
+    async void HideProgress()
+    {
+        busy = false;
+        SetupPanel.IsEnabled = true;
+        Anim(ProgressPanel, OpacityProperty, 0, 220);
+        await Task.Delay(230);
+        if (!busy)
+        {
+            ProgressPanel.Visibility = Visibility.Collapsed;
+            ShimmerX.BeginAnimation(TranslateTransform.XProperty, null);
+        }
+    }
+
+    Progress<double> Pct() => new(SetProgress);
+    Progress<string> Label() => new(SetProgressLabel);
 
     // =====================================================================
     // window chrome
@@ -139,14 +193,15 @@ public partial class MainWindow : Window
 
     async void Close_Click(object s, RoutedEventArgs e)
     {
-        Anim(Root, OpacityProperty, 0, 160);
-        Anim(RootY, TranslateTransform.YProperty, 10, 160);
-        await Task.Delay(170);
+        if (busy && !await Ask("Still working", "A download or install is running. Close anyway?", "Close", "Wait")) return;
+        Anim(Root, OpacityProperty, 0, 150);
+        Anim(RootY, TranslateTransform.YProperty, 10, 150);
+        await Task.Delay(160);
         Close();
     }
 
     // =====================================================================
-    // building rows
+    // rows
     // =====================================================================
     Button Btn(string text, Action onClick, bool primary = false)
     {
@@ -154,27 +209,31 @@ public partial class MainWindow : Window
         {
             Content = text,
             Style = (Style)FindResource(primary ? "Primary" : "Ghost"),
-            Margin = new Thickness(6, 0, 0, 0),
+            Margin = new Thickness(5, 0, 0, 0),
         };
         b.Click += (_, _) => onClick();
         return b;
     }
 
-    FrameworkElement Row(UIElement left, string title, string sub, UIElement right, bool last)
+    FrameworkElement Row(UIElement left, string title, string sub, UIElement right, bool last, bool subIsInstruction = false)
     {
-        var g = new Grid { Margin = new Thickness(10, 9, 8, 9) };
+        var g = new Grid { Margin = new Thickness(10, 7, 8, 7) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         if (left != null) { Grid.SetColumn(left, 0); g.Children.Add(left); }
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = title, Foreground = B("Text1"), FontSize = 13 });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        text.Children.Add(new TextBlock { Text = title, Foreground = B("Text1"), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
         if (!string.IsNullOrEmpty(sub))
             text.Children.Add(new TextBlock
             {
-                Text = sub, Foreground = B("Text2"), FontSize = 11, Margin = new Thickness(0, 1, 0, 0),
+                Text = sub,
+                Foreground = subIsInstruction ? B("Accent") : B("Text2"),
+                FontSize = 10.5,
+                Margin = new Thickness(0, 1, 0, 0),
+                TextWrapping = subIsInstruction ? TextWrapping.Wrap : TextWrapping.NoWrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
         Grid.SetColumn(text, 1);
@@ -182,22 +241,18 @@ public partial class MainWindow : Window
 
         if (right != null) { Grid.SetColumn(right, 2); g.Children.Add(right); }
 
-        return new Border
-        {
-            Child = g,
-            BorderBrush = B("Line"),
-            BorderThickness = new Thickness(0, 0, 0, last ? 0 : 1),
-        };
+        return new Border { Child = g, BorderBrush = B("Line"), BorderThickness = new Thickness(0, 0, 0, last ? 0 : 1) };
     }
 
-    UIElement Dot(bool ok)
+    UIElement Dot(bool ok, bool optional = false)
     {
         var dot = new System.Windows.Shapes.Ellipse
         {
-            Width = 8, Height = 8, Fill = B(ok ? "Good" : "Bad"),
-            Margin = new Thickness(2, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center,
+            Width = 7, Height = 7,
+            Fill = B(ok ? "Good" : optional ? "Text3" : "Warn"),
+            Margin = new Thickness(2, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
         };
-        if (!ok) Pulse(dot);
+        if (!ok && !optional) Pulse(dot);
         return dot;
     }
 
@@ -212,12 +267,13 @@ public partial class MainWindow : Window
     {
         for (int i = 0; i < SettingRows.Length; i++)
         {
-            var (label, sub, section, key, def) = SettingRows[i];
+            var (label, sub, key, def) = SettingRows[i];
             var cb = new CheckBox { Style = (Style)FindResource("Toggle"), VerticalAlignment = VerticalAlignment.Center };
-            cb.Checked += (_, _) => SaveToggle(section, key, true);
-            cb.Unchecked += (_, _) => SaveToggle(section, key, false);
-            toggles.Add((cb, section, key, def));
-            SettingsPanel.Children.Add(Row(null, label, sub, cb, i == SettingRows.Length - 1));
+            cb.Checked += (_, _) => SaveToggle("Features", key, true);
+            cb.Unchecked += (_, _) => SaveToggle("Features", key, false);
+            var row = Row(null, label, sub, cb, i == SettingRows.Length - 1);
+            toggles.Add((cb, "Features", key, def, row));
+            SettingsPanel.Children.Add(row);
         }
     }
 
@@ -228,7 +284,7 @@ public partial class MainWindow : Window
     {
         game = GameFinder.Find();
         Refresh();
-        Stagger(SettingsPanel, 260);
+        Stagger(SettingsPanel, 220);
 
         if (game != null && Installer.HasMod(game) && !Installer.ModUpToDate(game))
         {
@@ -249,50 +305,65 @@ public partial class MainWindow : Window
         bool loader = hasGame && Installer.HasModsLoader(game);
         bool clothes = hasGame && Installer.HasForcedClothes(game);
 
-        // the next missing step gets the one accent button
-        string next = !hasGame ? "game" : !shv ? "shv" : !shvdn ? "shvdn" : !mod ? "mod" : "";
+        int required = new[] { hasGame, shv, shvdn, mod }.Count(x => !x);
+        string next = !hasGame ? "game" : !shv ? "shv" : !shvdn ? "shvdn" : !mod ? "mod" : !loader ? "loader" : !clothes ? "clothes" : "";
+        int done = new[] { hasGame, shv, shvdn, mod, loader, clothes }.Count(x => x);
 
         SetupPanel.Children.Clear();
+        int step = 1;
 
         SetupPanel.Children.Add(Row(Dot(hasGame),
-            hasGame ? (GameFinder.IsEnhanced(game) ? "GTA V Enhanced" : "GTA V Legacy") : "GTA V folder",
-            hasGame ? ShortPath(game) : "Not found",
-            Buttons(Btn(hasGame ? "Change" : "Find", BrowseGame, next == "game")), false));
+            hasGame ? (GameFinder.IsEnhanced(game) ? "GTA V Enhanced" : "GTA V Legacy") : $"{step}. Find GTA V",
+            hasGame ? ShortPath(game) : "Click Find and pick the folder with GTA5_Enhanced.exe",
+            Buttons(Btn(hasGame ? "Change" : "Find", BrowseGame, next == "game")), false, !hasGame));
+        step++;
 
-        SetupPanel.Children.Add(Row(Dot(shv), "Script Hook V",
-            shv ? "Installed" : "Download it, then pick the zip",
+        SetupPanel.Children.Add(Row(Dot(shv), shv ? "Script Hook V" : $"{step}. Script Hook V",
+            shv ? "Installed" : "Click Get, download the zip, then click Pick zip",
             Buttons(shv
                 ? new[] { Btn("Update", PickScriptHookVZip) }
                 : new[] { Btn("Get", () => Open(Installer.ScriptHookVPage)), Btn("Pick zip", PickScriptHookVZip, next == "shv") }),
-            false));
+            false, !shv));
+        step++;
 
-        SetupPanel.Children.Add(Row(Dot(shvdn), "Script Hook V .NET",
-            shvdn ? "Installed" : "One click, downloads automatically",
-            Buttons(Btn(shvdn ? "Update" : "Install", async () => await InstallShvdn(), next == "shvdn")), false));
+        SetupPanel.Children.Add(Row(Dot(shvdn), shvdn ? "Script Hook V .NET" : $"{step}. Script Hook V .NET",
+            shvdn ? "Installed" : "Click Install, it downloads by itself",
+            Buttons(Btn(shvdn ? "Update" : "Install", async () => await InstallShvdn(), next == "shvdn")), false, !shvdn));
+        step++;
 
-        SetupPanel.Children.Add(Row(Dot(mod), "ModestyMod",
-            !mod ? "Not installed" : fresh ? "Installed · latest" : "Update ready",
+        SetupPanel.Children.Add(Row(Dot(mod), mod ? "ModestyMod" : $"{step}. ModestyMod",
+            !mod ? "Click Install" : fresh ? "Installed · latest" : "Update ready",
             Buttons(mod
                 ? new[] { Btn("Folder", OpenScripts), Btn("Remove", RemoveMod) }
                 : new[] { Btn("Install", InstallMod, next == "mod") }),
-            false));
+            false, !mod));
+        step++;
 
-        SetupPanel.Children.Add(Row(Dot(loader), "Mods loader (RageOpenV)",
-            loader ? "Installed" : "Needed for forced clothes: Get it, then Pick file",
+        SetupPanel.Children.Add(Row(Dot(loader, optional: true), loader ? "Mods loader" : $"{step}. Mods loader (optional)",
+            loader ? "RageOpenV installed" : "For forced clothes: click Get, download RageOpenV.zip, then Pick file",
             Buttons(loader
                 ? new[] { Btn("Update", PickRageOpenV) }
-                : new[] { Btn("Get", () => Open(Installer.RageOpenVPage)), Btn("Pick file", PickRageOpenV) }),
-            false));
+                : new[] { Btn("Get", () => Open(Installer.RageOpenVPage)), Btn("Pick file", PickRageOpenV, next == "loader") }),
+            false, !loader));
+        step++;
 
-        SetupPanel.Children.Add(Row(Dot(clothes), "Forced clothes",
-            clothes ? "On: beach, strippers and nude-only NPCs wear full clothes" : "Puts full clothes on NPCs that only have nude outfits",
+        SetupPanel.Children.Add(Row(Dot(clothes, optional: true), clothes ? "Forced clothes" : $"{step}. Forced clothes (optional)",
+            clothes ? "On · nude-only NPCs wear full clothes" : "Close GTA, then click Apply (about 5 GB, a few minutes)",
             Buttons(clothes
                 ? new[] { Btn("Redo", async () => await ApplyClothes()), Btn("Remove", RemoveClothes) }
-                : new[] { Btn("Apply", async () => await ApplyClothes(), loader && mod && next == "") }),
-            true));
+                : new[] { Btn("Apply", async () => await ApplyClothes(), next == "clothes") }),
+            true, !clothes));
 
         for (int i = 1; i < SetupPanel.Children.Count; i++) SetupPanel.Children[i].IsEnabled = hasGame;
-        if (firstBuild) { Stagger(SetupPanel, 120); firstBuild = false; }
+        if (firstBuild) { Stagger(SetupPanel, 100); firstBuild = false; }
+
+        // fold setup away once the required steps are done (unless the user opened it)
+        bool open = setupOpen ?? required > 0;
+        SetupPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        SetupSummary.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        SetupSummaryText.Text = done == 6 ? "Everything is installed · tap to show" : $"Ready · {done}/6 installed · tap to show";
+        SetupToggleText.Text = open ? "Hide" : "Show";
+        SetupToggleText.Visibility = required > 0 ? Visibility.Collapsed : Visibility.Visible;
 
         // settings + master switch
         var ini = mod ? Installer.ModIni(game) : null;
@@ -300,31 +371,47 @@ public partial class MainWindow : Window
         loading = true;
         MasterToggle.IsEnabled = canEdit;
         MasterToggle.IsChecked = canEdit && IniFile.GetBool(ini, "General", "Enabled", true);
-        foreach (var (box, section, key, def) in toggles)
+        foreach (var (box, section, key, def, _) in toggles)
         {
             box.IsEnabled = canEdit;
             box.IsChecked = canEdit ? IniFile.GetBool(ini, section, key, def) : def;
         }
         loading = false;
-        UpdateHero(canEdit);
+        UpdateSettingsVisibility();
+        UpdateHero(canEdit, required);
     }
 
-    void UpdateHero(bool canEdit)
+    void UpdateSettingsVisibility()
+    {
+        bool looksOnly = toggles.First(t => t.key == "LooksOnly").box.IsChecked == true;
+        foreach (var t in toggles)
+            if (NeedsSwapping.Contains(t.key))
+                t.row.Visibility = looksOnly ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void UpdateHero(bool canEdit, int required)
     {
         bool on = MasterToggle.IsChecked == true;
         string title = !canEdit ? "Almost ready" : on ? "Protection on" : "Protection off";
-        string sub = !canEdit ? "Finish setup below to turn it on" : on ? "Applies live in-game  ·  F10 toggles" : "Pauses all changes until you turn it back on";
-        if (HeroTitle.Text == title && HeroSub.Text == sub) return;
+        string sub = !canEdit ? "Finish the setup steps below" : on ? "Applies live in-game · F10 toggles" : "Paused until you turn it back on";
+        if (HeroTitle.Text != title) { HeroTitle.Opacity = 0; Anim(HeroTitle, OpacityProperty, 1, 200); }
         HeroTitle.Text = title;
         HeroSub.Text = sub;
-        HeroTitle.Opacity = 0;
-        Anim(HeroTitle, OpacityProperty, 1, 220);
+
+        // status indicator in the title bar
+        if (required > 0) { StatusDot.Fill = B("Warn"); StatusText.Text = required == 1 ? "1 step left" : $"{required} steps left"; }
+        else if (!on) { StatusDot.Fill = B("Text3"); StatusText.Text = "Paused"; }
+        else { StatusDot.Fill = B("Good"); StatusText.Text = "Ready"; }
     }
 
-    static string ShortPath(string p)
+    static string ShortPath(string p) => p.Length <= 40 ? p : p[..3] + "…" + p[^34..];
+
+    void SetupToggle_Click(object s, MouseButtonEventArgs e)
     {
-        if (p.Length <= 42) return p;
-        return p[..3] + "…" + p[^36..];
+        bool open = SetupPanel.Visibility != Visibility.Visible;
+        setupOpen = open;
+        Refresh();
+        if (open) Stagger(SetupPanel, 0);
     }
 
     // =====================================================================
@@ -334,7 +421,7 @@ public partial class MainWindow : Window
     {
         if (loading) return;
         SaveToggle("General", "Enabled", on);
-        UpdateHero(true);
+        Refresh();
     }
 
     void SaveToggle(string section, string key, bool value)
@@ -343,6 +430,7 @@ public partial class MainWindow : Window
         try
         {
             IniFile.Set(Installer.ModIni(game), section, key, value ? "true" : "false");
+            if (key == "LooksOnly") UpdateSettingsVisibility();
             Toast("Saved · applies in-game in ~2s");
         }
         catch (Exception ex) { _ = Error(ex); }
@@ -368,14 +456,17 @@ public partial class MainWindow : Window
         var dlg = new OpenFileDialog { Filter = "Script Hook V zip|*.zip", Title = "Pick the Script Hook V zip" };
         if (dlg.ShowDialog(this) != true) return;
         try { Installer.InstallScriptHookVFromZip(game, dlg.FileName); Toast("Script Hook V installed"); }
+        catch (IOException) { _ = Ask("File in use", "Close GTA V and try again."); }
         catch (Exception ex) { _ = Error(ex); }
         Refresh();
     }
 
     async Task InstallShvdn()
     {
-        try { await Installer.InstallShvdnAsync(game, new Progress<string>(Toast)); }
+        ShowProgress("Downloading Script Hook V .NET");
+        try { await Installer.InstallShvdnAsync(game, Label(), Pct()); Toast("Script Hook V .NET installed"); }
         catch (Exception ex) { await Error(ex); }
+        HideProgress();
         Refresh();
     }
 
@@ -410,18 +501,26 @@ public partial class MainWindow : Window
     {
         if (!Installer.HasModsLoader(game))
         {
-            await Ask("Mods loader needed", "Install RageOpenV first (the row above), otherwise GTA won't load the clothes.");
+            await Ask("Mods loader needed", "Install the mods loader first (the step above), otherwise GTA won't load the clothes.");
+            return;
+        }
+        if (Installer.GameRunning())
+        {
+            await Ask("Close GTA first", "Forced clothes can only be applied while GTA V is closed.");
             return;
         }
         if (!await Ask("Apply forced clothes?",
-                "Makes clothed copies of the beach, stripper and nude-only NPC models in your mods folder (about 5 GB). " +
-                "Your original game files aren't touched. GTA must be closed.", "Apply", "Cancel")) return;
+                "Makes clothed copies of the beach, stripper and nude-only NPC models in your mods folder (about 5 GB, a few minutes). " +
+                "Your original game files aren't touched.", "Apply", "Cancel")) return;
+
+        ShowProgress("Downloading the clothing tool");
         try
         {
-            await Installer.ApplyForcedClothesAsync(game, new Progress<string>(Toast));
-            Toast("Forced clothes on. Start GTA to see it");
+            await Installer.ApplyForcedClothesAsync(game, Label(), Pct());
+            Toast("Forced clothes on · start GTA to see it");
         }
         catch (Exception ex) { await Error(ex); }
+        HideProgress();
         Refresh();
     }
 
@@ -444,8 +543,8 @@ public partial class MainWindow : Window
     async Task CheckUpdates(bool manual)
     {
         UpdateBtn.IsEnabled = false;
-        var spin = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(800)) { RepeatBehavior = RepeatBehavior.Forever };
-        UpdateSpin.BeginAnimation(RotateTransform.AngleProperty, spin);
+        UpdateSpin.BeginAnimation(RotateTransform.AngleProperty,
+            new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(800)) { RepeatBehavior = RepeatBehavior.Forever });
         UpdateText.Text = "Checking…";
         try
         {
@@ -454,12 +553,13 @@ public partial class MainWindow : Window
 
             UpdateText.Text = $"{rel.Tag} available";
             if (!await Ask("Update available", $"{rel.Tag} is out (you have v{Updater.Current}).", "Update", "Later")) return;
-            UpdateText.Text = "Downloading…";
-            await Updater.ApplyAsync(rel); // restarts the launcher
+            ShowProgress($"Downloading {rel.Tag}");
+            await Updater.ApplyAsync(rel, Pct()); // restarts the launcher
         }
         catch (Exception ex)
         {
             UpdateText.Text = "Offline";
+            HideProgress();
             if (manual) await Error(ex);
         }
         finally
@@ -469,6 +569,5 @@ public partial class MainWindow : Window
         }
     }
 
-    static void Open(string target) =>
-        Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+    static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
 }
