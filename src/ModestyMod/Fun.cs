@@ -32,7 +32,6 @@ namespace ModestyMod
         float rainbowHue;
         readonly Queue<Vehicle> rainedCars = new Queue<Vehicle>();
         readonly List<Ped> buddies = new List<Ped>();
-        readonly Random rng = new Random();
 
         static readonly string[] RainModels = { "blista", "panto", "issi2", "dilettante", "bus", "taco", "mule", "rhapsody", "stretch", "airtug" };
         const string DrunkWalk = "move_m@drunk@verydrunk";
