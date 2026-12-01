@@ -304,6 +304,7 @@ public partial class MainWindow : Window
         bool fresh = mod && Installer.ModUpToDate(game);
         bool loader = hasGame && Installer.HasModsLoader(game);
         bool clothes = hasGame && Installer.HasForcedClothes(game);
+        bool clothesFresh = clothes && Installer.ForcedClothesUpToDate(game);
 
         int required = new[] { hasGame, shv, shvdn, mod }.Count(x => !x);
         string next = !hasGame ? "game" : !shv ? "shv" : !shvdn ? "shvdn" : !mod ? "mod" : !loader ? "loader" : !clothes ? "clothes" : "";
@@ -348,11 +349,12 @@ public partial class MainWindow : Window
         step++;
 
         SetupPanel.Children.Add(Row(Dot(clothes, optional: true), clothes ? "Forced clothes" : $"{step}. Forced clothes (optional)",
-            clothes ? "On · nude-only NPCs wear full clothes" : "Close GTA, then click Apply (about 5 GB, a few minutes)",
+            !clothes ? "Close GTA, then click Apply (about 5 GB, a few minutes)"
+                : clothesFresh ? "On · nude-only NPCs wear full clothes" : "New NPCs added · close GTA, then click Redo",
             Buttons(clothes
-                ? new[] { Btn("Redo", async () => await ApplyClothes()), Btn("Remove", RemoveClothes) }
+                ? new[] { Btn("Redo", async () => await ApplyClothes(), !clothesFresh), Btn("Remove", RemoveClothes) }
                 : new[] { Btn("Apply", async () => await ApplyClothes(), next == "clothes") }),
-            true, !clothes));
+            true, !clothesFresh));
 
         for (int i = 1; i < SetupPanel.Children.Count; i++) SetupPanel.Children[i].IsEnabled = hasGame;
         if (firstBuild) { Stagger(SetupPanel, 100); firstBuild = false; }

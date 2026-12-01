@@ -311,8 +311,8 @@ namespace ModestyMod
             float y = 60f;
 
             // header
-            new GTA.UI.ContainerElement(new PointF(x, y), new SizeF(w, 44f), Color.FromArgb(235, 22, 22, 28)).Draw();
-            new GTA.UI.ContainerElement(new PointF(x, y + 42f), new SizeF(w, 2f), Color.FromArgb(255, 139, 156, 255)).Draw();
+            Draw.Box(x, y, w, 44f, Color.FromArgb(235, 22, 22, 28));
+            Draw.Box(x, y + 42f, w, 2f, Color.FromArgb(255, 139, 156, 255));
             Text(menu.Title, x + 14f, y + 8f, 0.55f, Color.White, GTA.UI.Font.ChaletComprimeCologne);
             y += 44f;
 
@@ -320,8 +320,7 @@ namespace ModestyMod
             {
                 bool sel = i == menu.Index;
                 var item = menu.Items[i];
-                new GTA.UI.ContainerElement(new PointF(x, y), new SizeF(w, rowH),
-                    sel ? Color.FromArgb(240, 139, 156, 255) : Color.FromArgb(215, 14, 14, 17)).Draw();
+                Draw.Box(x, y, w, rowH, sel ? Color.FromArgb(240, 139, 156, 255) : Color.FromArgb(215, 14, 14, 17));
 
                 Color c = sel ? Color.FromArgb(255, 14, 14, 17) : Color.FromArgb(255, 237, 237, 242);
                 Text(item.Text, x + 14f, y + 5f, 0.36f, c, GTA.UI.Font.ChaletLondon);
@@ -329,19 +328,18 @@ namespace ModestyMod
                 {
                     var v = item.Value();
                     if (sel) v = v.Replace("~g~", "").Replace("~r~", "");
-                    new GTA.UI.TextElement(v, new PointF(x + w - 14f, y + 5f), 0.36f, c,
-                        GTA.UI.Font.ChaletLondon, GTA.UI.Alignment.Right).Draw();
+                    Draw.Text(v, x + w - 14f, y + 5f, 0.36f, c, GTA.UI.Font.ChaletLondon, Align.Right);
                 }
                 y += rowH;
             }
 
-            new GTA.UI.ContainerElement(new PointF(x, y), new SizeF(w, 26f), Color.FromArgb(235, 22, 22, 28)).Draw();
+            Draw.Box(x, y, w, 26f, Color.FromArgb(235, 22, 22, 28));
             Text("Arrows move   Enter select   Backspace back", x + 14f, y + 5f, 0.28f,
                 Color.FromArgb(255, 139, 139, 150), GTA.UI.Font.ChaletLondon);
         }
 
         static void Text(string s, float x, float y, float scale, Color c, GTA.UI.Font font) =>
-            new GTA.UI.TextElement(s, new PointF(x, y), scale, c, font, GTA.UI.Alignment.Left).Draw();
+            Draw.Text(s, x, y, scale, c, font);
 
         void CheatsTick()
         {

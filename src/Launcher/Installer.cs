@@ -143,10 +143,18 @@ static class Installer
     {
         "a_m_y_beach_01", "a_m_y_beach_02", "a_m_y_beach_03", "a_m_m_beach_01", "a_m_m_beach_02", "a_m_y_musclbeac_01",
         "a_m_y_musclbeac_02", "a_m_m_acult_01", "a_m_o_acult_01", "a_m_o_acult_02", "a_m_y_acult_01", "a_m_y_acult_02",
+        "u_m_y_justin",
     }.Select(t => t + "=" + M)));
 
     static string ClothesMarker(string g) => Path.Combine(g, "mods", "modestyclothes.txt");
     public static bool HasForcedClothes(string g) => File.Exists(ClothesMarker(g));
+    static string ClothesMapFile(string g) => Path.Combine(g, "mods", "modestyclothes.map");
+    // false when the NPC list grew since the last Apply (needs a Redo)
+    public static bool ForcedClothesUpToDate(string g)
+    {
+        try { return File.Exists(ClothesMapFile(g)) && File.ReadAllText(ClothesMapFile(g)) == ClothesMap; }
+        catch { return true; }
+    }
 
     public static bool GameRunning() =>
         Process.GetProcessesByName("GTA5_Enhanced").Length > 0 || Process.GetProcessesByName("GTA5").Length > 0;
@@ -198,6 +206,7 @@ static class Installer
             var err = all.ToString().Split('\n').LastOrDefault(l => l.StartsWith("ERROR")) ?? "see last-run.log";
             throw new InvalidOperationException("The clothing tool failed: " + err.Trim());
         }
+        File.WriteAllText(ClothesMapFile(game), ClothesMap);
     }
 
     public static void RemoveForcedClothes(string game)
@@ -212,6 +221,7 @@ static class Installer
             if (File.Exists(f)) File.Delete(f);
         }
         File.Delete(marker);
+        if (File.Exists(ClothesMapFile(game))) File.Delete(ClothesMapFile(game));
         // tidy up folders we created if they're empty now
         foreach (var d in Directory.GetDirectories(Path.Combine(game, "mods"), "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length))
             if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);

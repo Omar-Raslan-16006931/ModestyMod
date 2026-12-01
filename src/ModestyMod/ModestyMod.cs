@@ -93,7 +93,7 @@ namespace ModestyMod
             enabled = cfg.Enabled;
 
             Tick += OnTick;
-            KeyDown += OnKeyDown;
+            KeyDown += (s, e) => { try { OnKeyDown(s, e); } catch (Exception ex) { try { File.AppendAllText(Path.Combine(BaseDirectory, "ModestyMod.log"), $"[{DateTime.Now:HH:mm:ss}] key: {ex}\r\n"); } catch { } } };
             Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); RestoreProtected(); UpdateSuppression(false); ClearLineup(); };
             Interval = 0; // every frame (needed for controls + cutscene dressing)
         }
@@ -185,7 +185,22 @@ namespace ModestyMod
         // =====================================================================
         // main loop
         // =====================================================================
+        int tickErrors;
+
+        // never let one bad frame abort the whole script (that kills F8/F11 until a reload)
         void OnTick(object sender, EventArgs e)
+        {
+            try { Tick1(); tickErrors = 0; }
+            catch (Exception ex)
+            {
+                if (++tickErrors == 1 || tickErrors % 300 == 0)
+                {
+                    try { File.AppendAllText(Path.Combine(BaseDirectory, "ModestyMod.log"), $"[{DateTime.Now:HH:mm:ss}] {ex}\r\n"); } catch { }
+                }
+            }
+        }
+
+        void Tick1()
         {
             CheckIniChanged();
 
@@ -792,8 +807,7 @@ namespace ModestyMod
         static void DrawLines(List<string> lines)
         {
             for (int i = 0; i < lines.Count; i++)
-                new GTA.UI.TextElement(lines[i], new PointF(20f, 20f + i * 22f), 0.35f, Color.White,
-                    GTA.UI.Font.ChaletLondon, GTA.UI.Alignment.Left, true, true).Draw();
+                Draw.Text(lines[i], 20f, 20f + i * 22f, 0.35f, Color.White, GTA.UI.Font.ChaletLondon, Align.Left, true);
         }
 
         static string OnOff(bool b) => b ? "~g~on~w~" : "~r~off~w~";

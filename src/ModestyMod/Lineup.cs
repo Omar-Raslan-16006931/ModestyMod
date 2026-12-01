@@ -112,9 +112,9 @@ namespace ModestyMod
                 PointF s = GTA.UI.Screen.WorldToScreen(p.Position + new Vector3(0f, 0f, 1.15f));
                 if (s.X <= 0 && s.Y <= 0) continue; // off screen
                 bool sel = i == lineupPick;
-                new GTA.UI.TextElement("#" + (i + 1), s, sel ? 0.7f : 0.5f,
+                Draw.Text("#" + (i + 1), s.X, s.Y, sel ? 0.7f : 0.5f,
                     sel ? Color.FromArgb(255, 139, 156, 255) : Color.White,
-                    GTA.UI.Font.ChaletComprimeCologne, GTA.UI.Alignment.Center, true, true).Draw();
+                    GTA.UI.Font.ChaletComprimeCologne, Align.Center, true);
             }
         }
     }
