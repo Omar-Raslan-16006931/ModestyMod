@@ -180,6 +180,7 @@ namespace ModestyMod
 
             var spawn = new Menu("Spawn")
                 .Open(cars)
+                .Open(BuildFunCarMenu())
                 .Do("Give all weapons", GiveWeapons)
                 .Do("Fix my vehicle", () =>
                 {
@@ -202,7 +203,7 @@ namespace ModestyMod
                 });
 
             return new Menu("ModestyMod")
-                .Open(modesty).Open(player).Open(teleport).Open(spawn).Open(world);
+                .Open(modesty).Open(player).Open(BuildPowersMenu()).Open(BuildChaosMenu()).Open(teleport).Open(spawn).Open(world);
         }
 
         void SetSetting(string key, bool value)
@@ -373,6 +374,8 @@ namespace ModestyMod
                 Function.Call(Hash.SET_RUN_SPRINT_MULTIPLIER_FOR_PLAYER, p.Handle, fastRun ? 1.49f : 1.0f);
                 fastWasOn = fastRun;
             }
+
+            FunTick();
         }
 
         // =====================================================================

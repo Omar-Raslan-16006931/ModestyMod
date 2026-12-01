@@ -94,7 +94,7 @@ namespace ModestyMod
 
             Tick += OnTick;
             KeyDown += (s, e) => { try { OnKeyDown(s, e); } catch (Exception ex) { try { File.AppendAllText(Path.Combine(BaseDirectory, "ModestyMod.log"), $"[{DateTime.Now:HH:mm:ss}] key: {ex}\r\n"); } catch { } } };
-            Aborted += (s, e) => { CleanupDancers(); RestoreHidden(); RestoreProtected(); UpdateSuppression(false); ClearLineup(); };
+            Aborted += (s, e) => { FunCleanup(); CleanupDancers(); RestoreHidden(); RestoreProtected(); UpdateSuppression(false); ClearLineup(); };
             Interval = 0; // every frame (needed for controls + cutscene dressing)
         }
 
@@ -764,6 +764,7 @@ namespace ModestyMod
                 else OpenStudio();
             }
             else if (studio) StudioKey(e.KeyCode, player);
+            else FunKey(e.KeyCode);
         }
 
         void SetEnabled(bool on)
