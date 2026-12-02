@@ -133,6 +133,87 @@ static class Installer
         e.ExtractToFile(dest, overwrite: true);
     }
 
+    // ---------------- online mode: park every mod file outside the game folder ----------------
+    // Moving (not copying) inside the same drive is instant, even for the 5 GB mods folder.
+    const string ParkDir = "_modestymod_offline";
+    static string ParkList(string g) => Path.Combine(g, ParkDir, "moved.txt");
+
+    static readonly string[] ModFiles =
+    {
+        "xinput1_4.dll", "dinput8.dll", "ScriptHookV.dll",
+        "ScriptHookVDotNet.asi", "ScriptHookVDotNet.ini", "ScriptHookVDotNet.pdb",
+        "ScriptHookVDotNet2.dll", "ScriptHookVDotNet2.pdb", "ScriptHookVDotNet2.xml",
+        "ScriptHookVDotNet3.dll", "ScriptHookVDotNet3.pdb", "ScriptHookVDotNet3.xml",
+        "RageOpenV.asi", "RageOpenV.ini", "MinHook.x64.dll", "MinHookLicense.txt",
+        "args.txt", // has -nobattleye; without it BattlEye runs again for Online
+    };
+    static readonly string[] ModDirs = { "scripts", "mods" };
+
+    public static bool IsOnlineMode(string g) => File.Exists(ParkList(g));
+
+    public static int EnterOnlineMode(string game)
+    {
+        if (GameRunning()) throw new InvalidOperationException("Close GTA V first.");
+        if (IsOnlineMode(game)) return 0;
+        string park = Path.Combine(game, ParkDir);
+        Directory.CreateDirectory(park);
+
+        var names = ModFiles.Concat(Directory.GetFiles(game, "*.asi").Select(Path.GetFileName))
+                            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var moved = new List<string>();
+        try
+        {
+            foreach (var n in names)
+            {
+                string src = Path.Combine(game, n);
+                if (!File.Exists(src)) continue;
+                File.Move(src, Path.Combine(park, n), true);
+                moved.Add(n);
+            }
+            foreach (var d in ModDirs)
+            {
+                string src = Path.Combine(game, d), dst = Path.Combine(park, d);
+                if (!Directory.Exists(src) || Directory.Exists(dst)) continue;
+                Directory.Move(src, dst);
+                moved.Add(d + "/");
+            }
+            File.WriteAllLines(ParkList(game), moved);
+        }
+        catch
+        {
+            // put back whatever already moved, so the game is never left half-modded
+            foreach (var n in moved) TryMoveBack(game, park, n);
+            throw;
+        }
+        return moved.Count;
+    }
+
+    public static void ExitOnlineMode(string game)
+    {
+        if (GameRunning()) throw new InvalidOperationException("Close GTA V first.");
+        string park = Path.Combine(game, ParkDir);
+        if (!File.Exists(ParkList(game))) return;
+        foreach (var n in File.ReadAllLines(ParkList(game)))
+            if (n.Trim().Length > 0) TryMoveBack(game, park, n.Trim());
+        File.Delete(ParkList(game));
+        if (Directory.Exists(park) && !Directory.EnumerateFileSystemEntries(park).Any()) Directory.Delete(park);
+    }
+
+    static void TryMoveBack(string game, string park, string name)
+    {
+        if (name.EndsWith("/"))
+        {
+            string d = name.TrimEnd('/');
+            string src = Path.Combine(park, d), dst = Path.Combine(game, d);
+            if (Directory.Exists(src) && !Directory.Exists(dst)) Directory.Move(src, dst);
+        }
+        else
+        {
+            string src = Path.Combine(park, name), dst = Path.Combine(game, name);
+            if (File.Exists(src) && !File.Exists(dst)) File.Move(src, dst);
+        }
+    }
+
     // ---------------- forced clothes (ped model replacement into the mods folder) ----------------
     const string F = "s_f_y_scrubs_01", M = "a_m_y_business_01";
     public static readonly string ClothesMap = string.Join(",", new[]

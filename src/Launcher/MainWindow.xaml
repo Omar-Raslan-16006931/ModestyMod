@@ -262,6 +262,12 @@
                             </Grid>
                         </Border>
 
+                        <!-- online mode -->
+                        <Border Style="{StaticResource CardBox}" Margin="0,12,0,0">
+                            <StackPanel x:Name="OnlinePanel"/>
+                        </Border>
+
+                        <StackPanel x:Name="StoryPanel">
                         <!-- setup (folds away when complete) -->
                         <Grid Margin="4,20,4,8">
                             <TextBlock Text="Setup" Style="{StaticResource Section}"/>
@@ -285,6 +291,7 @@
                         <Border Style="{StaticResource CardBox}">
                             <StackPanel x:Name="SettingsPanel"/>
                         </Border>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
 

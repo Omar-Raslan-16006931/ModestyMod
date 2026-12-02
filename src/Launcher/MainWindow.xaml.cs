@@ -208,7 +208,7 @@ public partial class MainWindow : Window
                 Foreground = subIsInstruction ? B("Accent") : B("Text2"),
                 FontSize = 12,
                 Margin = new Thickness(0, 2, 0, 0),
-                TextWrapping = subIsInstruction ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
         Grid.SetColumn(text, 1);
@@ -271,6 +271,28 @@ public partial class MainWindow : Window
     void Refresh()
     {
         bool hasGame = game != null && GameFinder.IsGameFolder(game);
+        bool online = hasGame && Installer.IsOnlineMode(game);
+
+        OnlinePanel.Children.Clear();
+        OnlinePanel.Children.Add(Row(null,
+            online ? "Online mode is on" : "Play GTA Online",
+            online ? "All mods are parked outside the game. BattlEye is back on" : "Removes every mod from the game folder so Online is safe",
+            Buttons(online
+                ? Btn("Back to story mode", async () => await SetOnline(false), true)
+                : Btn("Switch to online", async () => await SetOnline(true))),
+            true));
+        OnlinePanel.IsEnabled = hasGame;
+        StoryPanel.Visibility = online ? Visibility.Collapsed : Visibility.Visible;
+        if (online)
+        {
+            MasterToggle.IsEnabled = false;
+            HeroTitle.Text = "Online mode";
+            HeroSub.Text = "Mods are off. Switch back to story mode to use them";
+            StatusDot.Fill = B("Accent");
+            StatusText.Text = "Online";
+            return;
+        }
+
         bool shv = hasGame && Installer.HasScriptHookV(game);
         bool shvdn = hasGame && Installer.HasShvdn(game);
         bool mod = hasGame && Installer.HasMod(game);
@@ -500,6 +522,26 @@ public partial class MainWindow : Window
     {
         if (!await Ask("Remove forced clothes?", "Deletes the clothed copies from your mods folder.", "Remove", "Cancel")) return;
         try { Installer.RemoveForcedClothes(game); Toast("Forced clothes removed"); }
+        catch (Exception ex) { await Error(ex); }
+        Refresh();
+    }
+
+    async Task SetOnline(bool on)
+    {
+        if (Installer.GameRunning())
+        {
+            await Ask("Close GTA first", "Mods can only be switched on or off while GTA V is closed.");
+            return;
+        }
+        if (on && !await Ask("Switch to online?",
+                "Moves Script Hook V, the mod, the mods loader, your scripts and the forced clothes out of the game folder, " +
+                "and turns BattlEye back on. Your settings and outfits are kept. Switching back takes one click.",
+                "Switch", "Cancel")) return;
+        try
+        {
+            if (on) { Installer.EnterOnlineMode(game); Toast("Online mode on · mods parked"); }
+            else { Installer.ExitOnlineMode(game); Toast("Story mode · mods are back"); }
+        }
         catch (Exception ex) { await Error(ex); }
         Refresh();
     }
