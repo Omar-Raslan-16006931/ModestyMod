@@ -133,6 +133,32 @@ static class Installer
         e.ExtractToFile(dest, overwrite: true);
     }
 
+    // ---------------- BattlEye (args.txt) ----------------
+    // GTA reads args.txt at launch: "-nobattleye -noBE" = BattlEye off (mods load, no Online).
+    static readonly string[] NoBeFlags = { "-nobattleye", "-noBE" };
+    static string ArgsFile(string g) => Path.Combine(g, "args.txt");
+
+    public static bool BattlEyeOn(string g)
+    {
+        var f = ArgsFile(g);
+        if (!File.Exists(f)) return true;
+        var t = File.ReadAllText(f);
+        return !NoBeFlags.Any(x => t.Contains(x, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static void SetBattlEye(string g, bool on)
+    {
+        if (GameRunning()) throw new InvalidOperationException("Close GTA V first. BattlEye is picked when the game starts.");
+        var f = ArgsFile(g);
+        var words = File.Exists(f)
+            ? File.ReadAllText(f).Split((char[])null, StringSplitOptions.RemoveEmptyEntries).ToList()
+            : new List<string>();
+        words.RemoveAll(w => NoBeFlags.Any(x => x.Equals(w, StringComparison.OrdinalIgnoreCase)));
+        if (!on) words.AddRange(NoBeFlags);
+        if (words.Count == 0) { if (File.Exists(f)) File.Delete(f); }
+        else File.WriteAllText(f, string.Join(" ", words));
+    }
+
     // ---------------- online mode: park every mod file outside the game folder ----------------
     // Moving (not copying) inside the same drive is instant, even for the 5 GB mods folder.
     const string ParkDir = "_modestymod_offline";

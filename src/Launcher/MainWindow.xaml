@@ -14,16 +14,16 @@
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <!-- warm paper neutrals + denim accent -->
-        <SolidColorBrush x:Key="Bg" Color="#F6F5F2"/>
-        <SolidColorBrush x:Key="Card" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="Line" Color="#E8E5DF"/>
-        <SolidColorBrush x:Key="Text1" Color="#1F1E1C"/>
-        <SolidColorBrush x:Key="Text2" Color="#68655F"/>
-        <SolidColorBrush x:Key="Text3" Color="#9C9890"/>
-        <SolidColorBrush x:Key="Accent" Color="#2F5A8A"/>
-        <SolidColorBrush x:Key="Good" Color="#3C8A5A"/>
-        <SolidColorBrush x:Key="Warn" Color="#C48A1E"/>
+        <!-- graphite neutrals + denim accent -->
+        <SolidColorBrush x:Key="Bg" Color="#161618"/>
+        <SolidColorBrush x:Key="Card" Color="#1F1F22"/>
+        <SolidColorBrush x:Key="Line" Color="#2B2B30"/>
+        <SolidColorBrush x:Key="Text1" Color="#ECECEE"/>
+        <SolidColorBrush x:Key="Text2" Color="#A1A1A9"/>
+        <SolidColorBrush x:Key="Text3" Color="#6F6F78"/>
+        <SolidColorBrush x:Key="Accent" Color="#6E9BD6"/>
+        <SolidColorBrush x:Key="Good" Color="#5DB683"/>
+        <SolidColorBrush x:Key="Warn" Color="#DDA845"/>
         <SolidColorBrush x:Key="Bad" Color="#B94A3E"/>
         <CubicEase x:Key="Ease" EasingMode="EaseOut"/>
 
@@ -39,10 +39,10 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border x:Name="T" CornerRadius="3" Background="#D9D6CF" Margin="2,0"/>
+                                            <Border x:Name="T" CornerRadius="3" Background="#3A3A40" Margin="2,0"/>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="T" Property="Background" Value="#BDB9B1"/>
+                                                    <Setter TargetName="T" Property="Background" Value="#55555C"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -63,7 +63,7 @@
                     <ControlTemplate TargetType="CheckBox">
                         <Border x:Name="Track" Width="32" Height="18" CornerRadius="9">
                             <Border.Background>
-                                <SolidColorBrush x:Name="TrackBrush" Color="#D6D2CA"/>
+                                <SolidColorBrush x:Name="TrackBrush" Color="#3A3A40"/>
                             </Border.Background>
                             <Ellipse Width="14" Height="14" HorizontalAlignment="Left" Margin="2,0,0,0" Fill="White">
                                 <Ellipse.RenderTransform>
@@ -77,7 +77,7 @@
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="ThumbX" Storyboard.TargetProperty="X" To="14" Duration="0:0:0.14" EasingFunction="{StaticResource Ease}"/>
-                                            <ColorAnimation Storyboard.TargetName="TrackBrush" Storyboard.TargetProperty="Color" To="#2F5A8A" Duration="0:0:0.14"/>
+                                            <ColorAnimation Storyboard.TargetName="TrackBrush" Storyboard.TargetProperty="Color" To="#4A7DBE" Duration="0:0:0.14"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.EnterActions>
@@ -85,7 +85,7 @@
                                     <BeginStoryboard>
                                         <Storyboard>
                                             <DoubleAnimation Storyboard.TargetName="ThumbX" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.14" EasingFunction="{StaticResource Ease}"/>
-                                            <ColorAnimation Storyboard.TargetName="TrackBrush" Storyboard.TargetProperty="Color" To="#D6D2CA" Duration="0:0:0.14"/>
+                                            <ColorAnimation Storyboard.TargetName="TrackBrush" Storyboard.TargetProperty="Color" To="#3A3A40" Duration="0:0:0.14"/>
                                         </Storyboard>
                                     </BeginStoryboard>
                                 </Trigger.ExitActions>
@@ -109,15 +109,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}" BorderThickness="1"
-                                BorderBrush="#DEDAD3" Background="White">
+                                BorderBrush="#36363C" Background="#26262A">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#F3F1ED"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#2F2F34"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#ECE9E3"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#35353A"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
@@ -135,15 +135,15 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}" BorderThickness="1"
-                                BorderBrush="#2F5A8A" Background="#2F5A8A">
+                                BorderBrush="#3F6FAB" Background="#3F6FAB">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#284E78"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#4A7DBE"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#22436A"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#365F93"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
@@ -170,8 +170,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#ECE9E3"/>
-                                <Setter Property="Foreground" Value="#1F1E1C"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#2B2B30"/>
+                                <Setter Property="Foreground" Value="#ECECEE"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -195,8 +195,8 @@
 
         <!-- keycap -->
         <Style x:Key="Key" TargetType="Border">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#DEDAD3"/>
+            <Setter Property="Background" Value="#26262A"/>
+            <Setter Property="BorderBrush" Value="#3A3A40"/>
             <Setter Property="BorderThickness" Value="1,1,1,2"/>
             <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Padding" Value="4,0"/>
@@ -212,11 +212,11 @@
         <!-- soft shadow on its own layer so text stays crisp -->
         <Border Background="{StaticResource Bg}" CornerRadius="12">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.14" Color="Black"/>
+                <DropShadowEffect BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.45" Color="Black"/>
             </Border.Effect>
         </Border>
 
-        <Border Background="{StaticResource Bg}" BorderBrush="#DDD9D2" BorderThickness="1" CornerRadius="12">
+        <Border Background="{StaticResource Bg}" BorderBrush="#2E2E33" BorderThickness="1" CornerRadius="12">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -304,7 +304,7 @@
                                        Typography.NumeralAlignment="Tabular"/>
                         </Grid>
                         <Grid x:Name="ProgressTrack" Height="4" ClipToBounds="True">
-                            <Border CornerRadius="2" Background="#E6E3DD"/>
+                            <Border CornerRadius="2" Background="#2E2E33"/>
                             <Border x:Name="ProgressFill" CornerRadius="2" Background="{StaticResource Accent}" HorizontalAlignment="Left" Width="0"/>
                             <Border x:Name="ProgressShimmer" CornerRadius="2" Background="{StaticResource Accent}" Width="72" HorizontalAlignment="Left" Visibility="Collapsed">
                                 <Border.RenderTransform>
@@ -337,18 +337,18 @@
                 </Grid>
 
                 <!-- toast -->
-                <Border x:Name="ToastBox" Grid.Row="0" Grid.RowSpan="4" Background="#1F1E1C" CornerRadius="8" Padding="12,8" Margin="0,0,0,56"
+                <Border x:Name="ToastBox" Grid.Row="0" Grid.RowSpan="4" Background="#ECECEE" CornerRadius="8" Padding="12,8" Margin="0,0,0,56"
                         HorizontalAlignment="Center" VerticalAlignment="Bottom" Opacity="0" IsHitTestVisible="False">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="ToastY" Y="8"/>
                     </Border.RenderTransform>
-                    <TextBlock x:Name="ToastText" Foreground="White" FontSize="12"/>
+                    <TextBlock x:Name="ToastText" Foreground="#161618" FontSize="12"/>
                 </Border>
 
                 <!-- in-app dialog -->
                 <Grid x:Name="DialogLayer" Grid.Row="0" Grid.RowSpan="4" Visibility="Collapsed" Opacity="0">
-                    <Border Background="#591F1E1C" CornerRadius="12"/>
-                    <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    <Border Background="#A6000000" CornerRadius="12"/>
+                    <Border Background="#1F1F22" BorderBrush="{StaticResource Line}" BorderThickness="1"
                             CornerRadius="12" Padding="20" Margin="24" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                         <Border.Effect>
                             <DropShadowEffect BlurRadius="24" ShadowDepth="4" Direction="270" Opacity="0.16" Color="Black"/>

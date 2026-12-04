@@ -276,11 +276,23 @@ public partial class MainWindow : Window
         OnlinePanel.Children.Clear();
         OnlinePanel.Children.Add(Row(null,
             online ? "Online mode is on" : "Play GTA Online",
-            online ? "All mods are parked outside the game. BattlEye is back on" : "Removes every mod from the game folder so Online is safe",
+            online
+                ? "Every mod is parked outside the game folder and BattlEye is back on, so Online is safe. Click Back to story to get your mods back. Nothing was deleted"
+                : "Turning this on removes Script Hook V, ModestyMod, the mods loader, your scripts and forced clothes from the game folder and turns BattlEye on, so you can play Online without risking a ban. Nothing gets deleted and one click brings it all back",
             Buttons(online
-                ? Btn("Back to story mode", async () => await SetOnline(false), true)
-                : Btn("Switch to online", async () => await SetOnline(true))),
-            true));
+                ? Btn("Back to story", async () => await SetOnline(false), true)
+                : Btn("Go online", async () => await SetOnline(true))),
+            false));
+
+        bool be = hasGame && Installer.BattlEyeOn(game);
+        var beBox = new CheckBox { Style = (Style)FindResource("Toggle"), VerticalAlignment = VerticalAlignment.Center, IsChecked = be, IsEnabled = hasGame && !online };
+        beBox.Checked += (_, _) => SetBattlEye(true, beBox);
+        beBox.Unchecked += (_, _) => SetBattlEye(false, beBox);
+        OnlinePanel.Children.Add(Row(null, "BattlEye",
+            online ? "On while Online mode is on"
+                   : be ? "On · mods won't load next launch. Turn off for story mode with mods"
+                        : "Off · mods load, Online is blocked. Applies next time GTA starts",
+            beBox, true));
         OnlinePanel.IsEnabled = hasGame;
         StoryPanel.Visibility = online ? Visibility.Collapsed : Visibility.Visible;
         if (online)
@@ -524,6 +536,20 @@ public partial class MainWindow : Window
         try { Installer.RemoveForcedClothes(game); Toast("Forced clothes removed"); }
         catch (Exception ex) { await Error(ex); }
         Refresh();
+    }
+
+    async void SetBattlEye(bool on, CheckBox box)
+    {
+        try
+        {
+            Installer.SetBattlEye(game, on);
+            Toast(on ? "BattlEye on next launch · mods off" : "BattlEye off next launch · mods on");
+        }
+        catch (Exception ex)
+        {
+            await Error(ex);
+        }
+        _ = Dispatcher.BeginInvoke(new Action(Refresh));
     }
 
     async Task SetOnline(bool on)

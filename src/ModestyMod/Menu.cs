@@ -200,10 +200,43 @@ namespace ModestyMod
                 {
                     weatherIndex = i;
                     Function.Call(Hash.SET_WEATHER_TYPE_NOW_PERSIST, WeatherIds[i]);
-                });
+                })
+                .Toggle("BattlEye next launch", BattlEyeNextLaunch, SetBattlEyeNextLaunch);
 
             return new Menu("ModestyMod")
                 .Open(modesty).Open(player).Open(BuildPowersMenu()).Open(BuildChaosMenu()).Open(teleport).Open(spawn).Open(world);
+        }
+
+        // args.txt in the game folder decides BattlEye when GTA starts; it can't change mid-game
+        static readonly string[] NoBeFlags = { "-nobattleye", "-noBE" };
+        string ArgsFile => Path.Combine(Path.GetDirectoryName(BaseDirectory.TrimEnd('\\', '/')), "args.txt");
+
+        bool BattlEyeNextLaunch()
+        {
+            try
+            {
+                if (!File.Exists(ArgsFile)) return true;
+                string t = File.ReadAllText(ArgsFile).ToLowerInvariant();
+                return !NoBeFlags.Any(x => t.Contains(x.ToLowerInvariant()));
+            }
+            catch { return false; }
+        }
+
+        void SetBattlEyeNextLaunch(bool on)
+        {
+            try
+            {
+                var words = File.Exists(ArgsFile)
+                    ? File.ReadAllText(ArgsFile).Split((char[])null, StringSplitOptions.RemoveEmptyEntries).ToList()
+                    : new List<string>();
+                words.RemoveAll(w => NoBeFlags.Any(x => string.Equals(x, w, StringComparison.OrdinalIgnoreCase)));
+                if (!on) words.AddRange(NoBeFlags);
+                if (words.Count == 0) { if (File.Exists(ArgsFile)) File.Delete(ArgsFile); }
+                else File.WriteAllText(ArgsFile, string.Join(" ", words));
+                Notify(on ? "BattlEye ~g~ON~w~ next launch. Mods won't load, use the launcher to turn it off again"
+                          : "BattlEye ~r~OFF~w~ next launch. Mods keep working");
+            }
+            catch (Exception ex) { Notify("~r~Couldn't change BattlEye: " + ex.Message); }
         }
 
         void SetSetting(string key, bool value)
