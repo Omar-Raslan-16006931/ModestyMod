@@ -1,0 +1,39 @@
+# Builds ModestyBlur (live nudity cover overlay) and attaches it to the "blur" pre-release.
+
+name: ModestyBlur
+
+on:
+  push:
+    branches: [main]
+    paths: ["blur/**", ".github/workflows/blur.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish blur/ModestyBlur/ModestyBlur.csproj -c Release -o out
+          Copy-Item out/ModestyBlur.exe ModestyBlur.exe
+
+      - name: Upload to "blur" pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view blur --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create blur --repo "${{ github.repository }}" --prerelease --title "ModestyBlur" --notes "Live black boxes over nudity in any game or video. Download ModestyBlur.exe and run it."
+          }
+          gh release upload blur ModestyBlur.exe --repo "${{ github.repository }}" --clobber
