@@ -154,7 +154,7 @@ public partial class MainWindow : Window
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(Texts(title, sub));
         var val = new TextBlock { Text = fmt(value), Foreground = B("Text1"), VerticalAlignment = VerticalAlignment.Top };
-        val.SetValue(Typography.NumeralAlignmentProperty, FontNumeralAlignment.Tabular);
+        val.SetValue(System.Windows.Documents.Typography.NumeralAlignmentProperty, FontNumeralAlignment.Tabular);
         Grid.SetColumn(val, 1);
         head.Children.Add(val);
         p.Children.Add(head);
