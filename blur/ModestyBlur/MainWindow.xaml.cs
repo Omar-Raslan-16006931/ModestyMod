@@ -32,6 +32,7 @@ public partial class MainWindow : Window
             overlay.SetOpacity(s.Opacity);
             UpdateHero();
             engine = new Engine(s, OnBoxes, OnStatus);
+            engine.PreviewReady += OnPreview;
             engine.Start();
         };
         SourceInitialized += (_, _) =>
@@ -80,6 +81,26 @@ public partial class MainWindow : Window
         if (text.StartsWith("Watching")) DeviceText.Text = text.Substring("Watching · ".Length);
     });
 
+    // ---------------- "what the AI sees" ----------------
+    readonly System.Windows.Controls.Image previewImg = new() { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed, Stretch = Stretch.Uniform };
+    System.Windows.Media.Imaging.WriteableBitmap previewBmp;
+
+    void OnPreview(byte[] bgra, int w, int h) => Dispatcher.BeginInvoke(() =>
+    {
+        if (previewBmp == null || previewBmp.PixelWidth != w || previewBmp.PixelHeight != h)
+        {
+            previewBmp = new System.Windows.Media.Imaging.WriteableBitmap(w, h, 96, 96, PixelFormats.Bgr32, null);
+            previewImg.Source = previewBmp;
+        }
+        previewBmp.WritePixels(new Int32Rect(0, 0, w, h), bgra, w * 4, 0);
+    });
+
+    void SetPreview(bool on)
+    {
+        if (engine != null) engine.WantPreview = on;
+        previewImg.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     void SetEnabled(bool on)
     {
         s.Enabled = on;
@@ -113,7 +134,21 @@ public partial class MainWindow : Window
         DetectPanel.Children.Add(SliderRow("Speed", "Checks per second. Lower saves GPU for the game", 10, 60, s.MaxFps, v => $"{v:0}/s",
             v => s.MaxFps = (int)v, false));
         DetectPanel.Children.Add(SliderRow("Keep boxes for", "Stops boxes blinking when a frame is missed", 100, 1500, s.HoldMs, v => $"{v:0} ms",
-            v => s.HoldMs = (int)v, true));
+            v => s.HoldMs = (int)v, false));
+
+        var check = new StackPanel();
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition());
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.Children.Add(Texts("Show what the AI sees", "If this stays black, the game is in exclusive fullscreen"));
+        var cb = new CheckBox { Style = (Style)FindResource("Toggle"), VerticalAlignment = VerticalAlignment.Center };
+        cb.Checked += (_, _) => SetPreview(true);
+        cb.Unchecked += (_, _) => SetPreview(false);
+        Grid.SetColumn(cb, 1);
+        g.Children.Add(cb);
+        check.Children.Add(g);
+        check.Children.Add(previewImg);
+        DetectPanel.Children.Add(Shell(check, true));
     }
 
     Border Shell(UIElement content, bool last) => new()

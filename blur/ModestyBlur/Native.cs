@@ -47,9 +47,14 @@ static class Native
 
 /// Grabs the primary screen, already shrunk to the detector's size (GDI does the scaling).
 /// The overlay is excluded from capture, so the black boxes never hide what's under them from the detector.
-sealed unsafe class ScreenGrabber : IDisposable
+sealed unsafe class ScreenGrabber : IGrabber
 {
-    public readonly int Width, Height, ScreenW, ScreenH;
+    public int Width { get; }
+    public int Height { get; }
+    public int ScreenW { get; }
+    public int ScreenH { get; }
+    public string Kind => "GDI";
+    public float LastBrightness { get; private set; }
     readonly IntPtr memDC, dib, old;
     readonly byte* bits;
 
@@ -83,17 +88,27 @@ sealed unsafe class ScreenGrabber : IDisposable
 
         int n = Width * Height;
         const float k = 1f / 255f;
+        long sum = 0;
         fixed (float* d = dst)
         {
             byte* s = bits;
             for (int i = 0; i < n; i++, s += 4)
             {
+                sum += s[0] + s[1] + s[2];
                 d[i] = s[2] * k;         // R
                 d[n + i] = s[1] * k;     // G
                 d[2 * n + i] = s[0] * k; // B
             }
         }
+        LastBrightness = sum / (3f * 255f * n);
         return true;
+    }
+
+    public byte[] Preview()
+    {
+        var b = new byte[Width * Height * 4];
+        System.Runtime.InteropServices.Marshal.Copy((IntPtr)bits, b, 0, b.Length);
+        return b;
     }
 
     public void Dispose()
